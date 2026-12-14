@@ -1,0 +1,211 @@
+/* Maxelit - pyq.js
+   Previous-year papers browser + full question bank search.
+   Papers for large banks come from the manifest (no download needed);
+   the year's questions are fetched only when a paper is opened or searched. */
+'use strict';
+
+(function () {
+  const { $, escapeHTML, getParams, debounce } = MX;
+  const { icon, toast, emptyState, questionHeadHTML, optionsStaticHTML, explanationHTML, bookmarkBtn } = MX.UI;
+
+  const PER_PAGE = 8;
+  let state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null };
+
+  function paperCount(p) { return p.questionCount != null ? p.questionCount : p.questions.length; }
+
+  function papersView() {
+    const main = $('#pyq-main');
+    const papers = MX.Bank.papersFor(state.exam || null)
+      .filter(p => !state.year || p.year === state.year)
+      .filter(p => !state.subject || (p.subjects && p.subjects[state.subject]) || (p.subjectCounts && p.subjectCounts[state.subject]));
+
+    if (!papers.length) {
+      main.innerHTML = emptyState('fileText', 'No papers found', 'Try clearing the filters - new papers are added to the bank regularly.');
+      return;
+    }
+    const byYear = {};
+    papers.forEach(p => { (byYear[p.year] = byYear[p.year] || []).push(p); });
+    main.innerHTML = Object.keys(byYear).sort((a, b) => b.localeCompare(a)).map(year =>
+      '<div><h3 class="year-group-title">' + icon('calendar', 18) + ' ' + escapeHTML(year) +
+      '<span class="badge">' + byYear[year].length + ' paper' + (byYear[year].length === 1 ? '' : 's') + '</span></h3>' +
+      '<div class="grid-2">' + byYear[year].map(p => paperCard(p)).join('') + '</div></div>'
+    ).join('<div class="mt-16"></div>');
+
+    main.querySelectorAll('[data-paper]').forEach(btn =>
+      btn.addEventListener('click', async () => {
+        state.tab = 'questions'; state.paperId = btn.dataset.paper; state.page = 1;
+        syncTabs(); await renderQuestions();
+      }));
+  }
+
+  function paperCard(p) {
+    const langs = (p.languages || []).join(', ');
+    const subjects = p.subjects ? Object.keys(p.subjects) : Object.keys(p.subjectCounts || {});
+    return '<article class="paper-card">' +
+      '<div class="paper-info"><h3>' + escapeHTML(p.title) + '</h3>' +
+      '<div class="paper-meta">' +
+      '<span class="badge badge--exam" style="--exam-accent:' + MX.UI.examAccent(p.exam) + '">' + escapeHTML(p.exam) + '</span>' +
+      '<span class="badge">' + paperCount(p) + ' questions</span>' +
+      (langs ? '<span class="badge">' + escapeHTML(langs) + '</span>' : '') +
+      (subjects.length ? '<span class="badge">' + escapeHTML(subjects.join(' · ')) + '</span>' : '') +
+      '</div></div>' +
+      '<div class="paper-actions">' +
+      '<a class="btn btn--soft btn--sm" href="practice.html?paper=' + encodeURIComponent(p.id) + '">' + icon('play', 14) + ' Practice</a>' +
+      '<button class="btn btn--ghost btn--sm" data-paper="' + escapeHTML(p.id) + '">' + icon('list', 14) + ' Browse</button>' +
+      '</div></article>';
+  }
+
+  async function renderQuestions() {
+    const main = $('#pyq-main');
+    let list;
+    let paper = null;
+
+    if (state.paperId) {
+      paper = MX.Bank.paperById(state.paperId);
+      if (!paper) { state.paperId = null; papersView(); return; }
+      if (paper.metaOnly) {
+        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading paper…</div>';
+        paper = await MX.Bank.loadPaper(state.paperId);
+        if (!paper) { main.innerHTML = emptyState('fileText', 'Could not load this paper', 'The bank chunk file is missing. Ask the repository admin to run the split-bank workflow (see README).'); return; }
+      }
+      list = paper.questions;
+    } else {
+      // question search across the selected scope
+      if (state.exam && MX.Bank.isManifestExam(state.exam)) {
+        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading ' + escapeHTML(state.exam) + (state.year ? ' ' + state.year : '') + ' questions…</div>';
+        if (state.year) {
+          await MX.Bank.loadYear(state.exam, state.year);
+        } else {
+          await MX.Bank.loadExamAll(state.exam);
+        }
+      }
+      list = MX.Bank.filter({ exam: state.exam, year: state.year, subject: state.subject, difficulty: state.difficulty, search: state.search });
+    }
+
+    const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
+    state.page = MX.clamp(state.page, 1, totalPages);
+    const slice = list.slice((state.page - 1) * PER_PAGE, state.page * PER_PAGE);
+
+    let html = '';
+    if (state.paperId) {
+      html += '<div class="flex between mb-16" style="flex-wrap:wrap">' +
+        '<button class="btn btn--ghost btn--sm" id="q-back">' + icon('arrowLeft', 15) + ' All papers</button>' +
+        '<a class="btn btn--primary btn--sm" href="practice.html?paper=' + encodeURIComponent(state.paperId) + '">' + icon('play', 14) + ' Practice this paper</a></div>' +
+        '<h3 class="year-group-title" style="margin-top:6px">' + escapeHTML(paper.title) +
+        '<span class="badge">' + list.length + ' questions</span></h3>';
+    }
+    if (!slice.length) {
+      html += emptyState('search', 'No questions found', 'Adjust the filters or search with a different keyword.');
+    } else {
+      html += '<div id="q-list">' + slice.map(q => questionReviewHTML(q)).join('') + '</div>';
+      if (totalPages > 1) {
+        html += '<div class="pagination">' +
+          '<button class="page-btn" id="pg-prev"' + (state.page <= 1 ? ' disabled' : '') + '>&larr; Prev</button>' +
+          '<span class="page-info">Page ' + state.page + ' of ' + totalPages + ' · ' + list.length + ' questions</span>' +
+          '<button class="page-btn" id="pg-next"' + (state.page >= totalPages ? ' disabled' : '') + '>Next &rarr;</button></div>';
+      }
+    }
+    main.innerHTML = html;
+
+    const back = $('#q-back');
+    if (back) back.addEventListener('click', () => { state.paperId = null; state.tab = 'papers'; syncTabs(); papersView(); });
+    const prev = $('#pg-prev'); if (prev) prev.addEventListener('click', () => { state.page--; renderQuestions(); });
+    const next = $('#pg-next'); if (next) next.addEventListener('click', () => { state.page++; renderQuestions(); });
+
+    main.querySelectorAll('.qa-toggle').forEach(btn => btn.addEventListener('click', () => {
+      const card = btn.closest('.q-card');
+      const reveal = !card.dataset.revealed;
+      card.dataset.revealed = reveal ? '1' : '';
+      card.querySelector('.opt-zone').innerHTML = optionsStaticHTML(cardQuestion(card), { reveal });
+      const ex = card.querySelector('.explain');
+      if (reveal) { ex.innerHTML = explainInner(cardQuestion(card)); ex.classList.remove('hidden'); }
+      else ex.classList.add('hidden');
+      btn.textContent = reveal ? 'Hide answer' : 'Show answer';
+    }));
+    main.querySelectorAll('.q-card .q-actions').forEach(z => {
+      const uid = z.closest('.q-card').dataset.uid;
+      z.appendChild(bookmarkBtn(uid));
+    });
+  }
+
+  function cardQuestion(card) { return MX.Bank.get(card.dataset.uid); }
+  function explainInner(q) {
+    return '<div class="explain-title">' + icon('info', 17) + ' Solution</div>' + explanationHTML(q);
+  }
+
+  function questionReviewHTML(q) {
+    return '<div class="q-card mb-16" data-uid="' + escapeHTML(q.uid) + '" style="margin-bottom:16px">' +
+      questionHeadHTML(q) +
+      '<div class="opt-zone">' + optionsStaticHTML(q, {}) + '</div>' +
+      '<div class="explain hidden"></div>' +
+      '<div class="mt-16"><button class="btn btn--soft btn--sm qa-toggle">Show answer</button></div></div>';
+  }
+
+  function syncTabs() {
+    $('#tab-papers').classList.toggle('active', state.tab === 'papers');
+    $('#tab-questions').classList.toggle('active', state.tab === 'questions');
+  }
+
+  function init() {
+    MX.Bank.ready.then(() => {
+      const params = getParams();
+      state.exam = params.get('exam') || '';
+      state.subject = params.get('subject') || '';
+      if (params.get('paper')) { state.tab = 'questions'; state.paperId = params.get('paper'); }
+      if (params.get('year')) state.year = params.get('year');
+
+      const examSel = $('#pf-exam'), yearSel = $('#pf-year'), subjSel = $('#pf-subject'), diffSel = $('#pf-difficulty'), search = $('#pf-search');
+      const fillYears = () => {
+        const years = MX.Bank.years(state.exam || null);
+        yearSel.innerHTML = '<option value="">All years</option>' + years.map(y => '<option>' + escapeHTML(y) + '</option>').join('');
+        // for large banks default to the latest year to keep searches fast
+        if (state.exam && MX.Bank.isManifestExam(state.exam) && years.length) {
+          state.year = state.year || years[0];
+        }
+        yearSel.value = state.year || '';
+      };
+      const fillSubjects = () => {
+        const subs = MX.Bank.subjects(state.exam || null);
+        subjSel.innerHTML = '<option value="">All subjects</option>' + subs.map(s => '<option>' + escapeHTML(s) + '</option>').join('');
+        subjSel.value = state.subject || '';
+      };
+      examSel.innerHTML = '<option value="">All exams</option>' + MX.Bank.exams.map(e => '<option>' + escapeHTML(e.name) + '</option>').join('');
+      examSel.value = state.exam;
+      fillYears(); fillSubjects();
+      diffSel.value = state.difficulty;
+      if (state.search) search.value = state.search;
+
+      examSel.addEventListener('change', () => {
+        state.exam = examSel.value; state.subject = ''; state.year = '';
+        fillYears(); fillSubjects();
+        rerender();
+      });
+      yearSel.addEventListener('change', () => { state.year = yearSel.value; rerender(); });
+      subjSel.addEventListener('change', () => { state.subject = subjSel.value; rerender(); });
+      diffSel.addEventListener('change', () => { state.difficulty = diffSel.value; rerender(); });
+      search.addEventListener('input', debounce(() => {
+        state.search = search.value.trim();
+        if (state.search) { state.tab = 'questions'; state.paperId = null; }
+        syncTabs(); rerender();
+      }, 300));
+      $('#pf-reset').addEventListener('click', () => {
+        state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null };
+        examSel.value = ''; fillYears(); fillSubjects(); diffSel.value = ''; search.value = '';
+        syncTabs(); papersView();
+      });
+
+      $('#tab-papers').addEventListener('click', () => { state.tab = 'papers'; state.paperId = null; syncTabs(); papersView(); });
+      $('#tab-questions').addEventListener('click', () => { state.tab = 'questions'; state.page = 1; syncTabs(); renderQuestions(); });
+
+      syncTabs();
+      if (state.tab === 'questions') renderQuestions(); else papersView();
+
+      function rerender() {
+        state.page = 1; state.paperId = null;
+        if (state.tab === 'questions') renderQuestions(); else papersView();
+      }
+    }).catch(err => { console.error(err); toast('Could not load the question bank.', 'error'); });
+  }
+
+  if (document.body.dataset.page === 'pyq') document.addEventListener('DOMContentLoaded', init);
+})();
