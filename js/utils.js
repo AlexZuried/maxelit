@@ -1,0 +1,137 @@
+/* Maxelit - utils.js
+   Shared helpers: DOM, formatting, seeded randomness, storage. No dependencies. */
+'use strict';
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+function escapeHTML(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function slugify(str) {
+  return String(str || '').toLowerCase().trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'untitled';
+}
+
+function prettifySlug(slug) {
+  return String(slug || '').split('-').filter(Boolean)
+    .map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
+function debounce(fn, ms) {
+  let t;
+  return function (...args) { clearTimeout(t); t = setTimeout(() => fn.apply(this, args), ms || 250); };
+}
+
+function clamp(n, a, b) { return Math.min(b, Math.max(a, n)); }
+function pct(part, total) { return total > 0 ? Math.round((part / total) * 100) : 0; }
+
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec));
+  const m = Math.floor(sec / 60), s = sec % 60;
+  return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function fmtDate(ts) {
+  const d = new Date(ts);
+  return MONTHS[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+}
+
+function fmtDateTime(ts) {
+  const d = new Date(ts);
+  return fmtDate(ts) + ', ' + fmtClock((d.getHours() * 3600) + (d.getMinutes() * 60));
+}
+
+function relTime(ts) {
+  const diff = Date.now() - ts;
+  if (diff < 60000) return 'just now';
+  if (diff < 3600000) return Math.floor(diff / 60000) + 'm ago';
+  if (diff < 86400000) return Math.floor(diff / 3600000) + 'h ago';
+  if (diff < 604800000) return Math.floor(diff / 86400000) + 'd ago';
+  return fmtDate(ts);
+}
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function dateKeyOf(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+/* --- Seeded randomness: xmur3 hash + mulberry32 PRNG --- */
+function hashStr(str) {
+  let h = 1779033703 ^ String(str).length;
+  for (let i = 0; i < String(str).length; i++) {
+    h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353);
+    h = (h << 13) | (h >>> 19);
+  }
+  return (h >>> 0);
+}
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleSeeded(arr, seedStr) {
+  const rand = mulberry32(hashStr(String(seedStr)));
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function seededPick(arr, n, seedStr) {
+  const shuffled = shuffleSeeded(arr, seedStr);
+  return n >= shuffled.length ? shuffled : shuffled.slice(0, n);
+}
+
+/* --- Safe localStorage wrapper (private-mode friendly) --- */
+const store = {
+  get(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw == null ? fallback : JSON.parse(raw);
+    } catch (e) { return fallback; }
+  },
+  set(key, val) {
+    try { localStorage.setItem(key, JSON.stringify(val)); return true; }
+    catch (e) { console.warn('Storage unavailable', e); return false; }
+  },
+  remove(key) {
+    try { localStorage.removeItem(key); return true; } catch (e) { return false; }
+  }
+};
+
+/* --- Query params --- */
+function getParams() {
+  return new URLSearchParams(window.location.search);
+}
+
+/* --- Unique id for a question across the app --- */
+function uidFor(exam, paperId, qId) {
+  return slugify(exam) + '/' + paperId + '/' + qId;
+}
+
+window.MX = window.MX || {};
+Object.assign(window.MX, {
+  $, $$, escapeHTML, slugify, prettifySlug, debounce, clamp, pct,
+  fmtClock, fmtDate, fmtDateTime, relTime, todayStr, dateKeyOf,
+  hashStr, mulberry32, shuffleSeeded, seededPick, store, getParams, uidFor, MONTHS
+});
