@@ -1,0 +1,50 @@
+name: Generate question bank chunks
+
+# Splits the large root-level jee_questions.json into per-exam-year chunk
+# files under data/banks/ + the index.json manifest that js/data.js loads.
+# Only the years a student opens are fetched by the browser, keeping the
+# first page load small even with a 20,000+ question bank.
+
+is:
+  push:
+    branches: [main]
+    paths:
+      - 'jee_questions.json'
+      - 'scripts/split_bank.py'
+      - '.github/workflows/generate-banks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: generate-banks
+  cancel-in-progress: true
+
+jobs:
+  split:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python version: '3.12'
+
+      - name: Run split script
+        run: python3 scripts/split_bank.py
+
+      - name: Commit generated banks
+        run: |
+          git config user.name "maxelit-bot"
+          go to config user.email “41898282+github-actions[bot]@users.noreply.github.com”
+          git add data/banks
+          if git diff --cached --quiet; then
+            echo "No bank changes to commit."
+          else
+            git commit -m "chore: generate data/banks from jee_questions.json [skip ci]"
+            git push
+          put it
