@@ -31,6 +31,8 @@
   const inflight = new Map();    // url -> Promise
   const papers = [];             // normalized papers whose questions are loaded
   const byUid = new Map();
+  const paperIds = new Set();    // paper ids already registered (O(1) dedupe)
+  let allCache = null;           // flattened Bank.all() result, rebuilt lazily
   let exams = [];
   let mockDefs = [];             // defs (not materialized)
   let coreExamMeta = [];
@@ -189,7 +191,8 @@
       const years = qs[exam] || {};
       Object.keys(years).forEach(year => {
         (years[year] || []).forEach(paper => {
-          if (papers.some(p => p.id === paper.id)) return; // dedupe
+          if (paperIds.has(paper.id)) return; // O(1) dedupe across every loaded file
+          paperIds.add(paper.id);
           out.push(normalizePaper(exam, year, paper, custom));
         });
       });
@@ -200,6 +203,7 @@
   function indexAll() {
     byUid.clear();
     papers.forEach(p => p.questions.forEach(q => byUid.set(q.uid, q)));
+    allCache = null;
   }
 
   function bankExamNames() {
@@ -235,8 +239,13 @@
   }
 
   function registerFile(url, data, custom) {
-    normalizeBankFile(data, custom).forEach(p => papers.push(p));
-    indexAll();
+    // index only the newly registered papers - re-indexing everything per file
+    // made loading a whole exam (25 year chunks) quadratic in question count
+    normalizeBankFile(data, custom).forEach(p => {
+      papers.push(p);
+      p.questions.forEach(q => byUid.set(q.uid, q));
+    });
+    allCache = null;
     loadedFiles.add(url);
     mergeExamMeta();
   }
@@ -430,9 +439,13 @@
 
     /* ---- questions ---- */
     all() {
-      let all = [];
-      papers.forEach(p => { all = all.concat(p.questions); });
-      return all;
+      // cached flattened view - callers must NOT mutate it (filter() copies via
+      // .filter(); shuffleSeeded() copies too). Invalidated whenever papers change.
+      if (!allCache) {
+        allCache = [];
+        for (const p of papers) { for (const q of p.questions) allCache.push(q); }
+      }
+      return allCache;
     },
 
     get(uid) { return byUid.get(uid) || null; },
@@ -562,7 +575,7 @@
   };
 
   function rebuildCustomPapers() {
-    for (let i = papers.length - 1; i >= 0; i--) if (papers[i].custom) papers.splice(i, 1);
+    for (let i = papers.length - 1; i >= 0; i--) if (papers[i].custom) { paperIds.delete(papers[i].id); papers.splice(i, 1); }
     const customFile = store.get(K_CUSTOM_QUESTIONS, null);
     if (customFile) normalizeBankFile(customFile, true).forEach(p => papers.push(p));
     indexAll();

@@ -42,6 +42,7 @@
     qs.forEach(q => {
       const card = document.createElement('div');
       card.className = 'q-card';
+      card.dataset.uid = q.uid; // the Show-answer toggle looks the question up through this
       card.style.marginBottom = '16px';
       card.innerHTML = questionHeadHTML(q) +
         '<div class="opt-zone">' + optionsStaticHTML(q, {}) + '</div>' +

@@ -99,9 +99,16 @@
   }
 
   /* ---------- Modals ---------- */
+  // modal-root is a persistent element: without these module-level handles every
+  // modal() call stacked a new keydown/backdrop listener on top of the old ones
+  let modalEscHandler = null;
+  let modalBackdropHandler = null;
+
   function closeModal() {
     const root = $('#modal-root');
     if (root) { root.innerHTML = ''; root.removeAttribute('class'); }
+    if (modalEscHandler) { document.removeEventListener('keydown', modalEscHandler); modalEscHandler = null; }
+    if (modalBackdropHandler && root) { root.removeEventListener('click', modalBackdropHandler); modalBackdropHandler = null; }
     document.body.style.overflow = '';
   }
 
@@ -130,11 +137,15 @@
     });
     const closeBtn = root.querySelector('.modal-close');
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    root.addEventListener('click', e => {
-      if (e.target === root && opts.dismissible !== false) closeModal();
-    });
-    const esc = e => { if (e.key === 'Escape' && opts.dismissible !== false) { closeModal(); document.removeEventListener('keydown', esc); } };
+    if (modalEscHandler) document.removeEventListener('keydown', modalEscHandler);
+    if (modalBackdropHandler) root.removeEventListener('click', modalBackdropHandler);
+    const esc = e => { if (e.key === 'Escape' && opts.dismissible !== false) closeModal(); };
     document.addEventListener('keydown', esc);
+    modalEscHandler = esc;
+    modalBackdropHandler = e => {
+      if (e.target === root && opts.dismissible !== false) closeModal();
+    };
+    root.addEventListener('click', modalBackdropHandler);
     return root;
   }
 
@@ -152,6 +163,8 @@
   }
 
   /* ---------- Nav / auth area ---------- */
+  let navOutsideHandler = null; // replaced on every re-render, never stacked
+
   function renderNavAuth(user) {
     const desktop = $('#nav-auth');
     const mobile = $('.mobile-nav .m-nav-auth');
@@ -177,9 +190,11 @@
           const open = dd.classList.toggle('open');
           chip.setAttribute('aria-expanded', open);
         });
-        document.addEventListener('click', e => {
+        if (navOutsideHandler) document.removeEventListener('click', navOutsideHandler);
+        navOutsideHandler = e => {
           if (!dd.contains(e.target) && e.target !== chip) { dd.classList.remove('open'); chip.setAttribute('aria-expanded', 'false'); }
-        });
+        };
+        document.addEventListener('click', navOutsideHandler);
         desktop.querySelector('#logout-btn').addEventListener('click', () => {
           MX.Auth.logout();
           toast('Logged out. See you soon!', 'info');

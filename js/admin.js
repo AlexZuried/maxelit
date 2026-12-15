@@ -569,7 +569,7 @@
       users.map(u =>
         '<tr><td class="t-strong">' + escapeHTML(u.name) + (u.id === me.id ? ' <span class="badge badge--info">you</span>' : '') + '</td>' +
         '<td>' + escapeHTML(u.email) + '</td>' +
-        '<td><span class="badge ' + (u.role === 'admin' ? 'badge--primary' : '') + '">' + u.role + '</span></td>' +
+        '<td><span class="badge ' + (u.role === 'admin' ? 'badge--primary' : '') + '">' + escapeHTML(u.role) + '</span></td>' +
         '<td class="small muted">' + fmtDate(u.createdAt) + '</td>' +
         '<td><div class="row-actions">' +
         '<button class="icon-btn" data-role="' + u.id + '" title="' + (u.role === 'admin' ? 'Demote to student' : 'Promote to admin') + '">' + icon(u.role === 'admin' ? 'user' : 'settings', 15) + '</button>' +

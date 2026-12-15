@@ -114,11 +114,13 @@
 
     main.querySelectorAll('.qa-toggle').forEach(btn => btn.addEventListener('click', () => {
       const card = btn.closest('.q-card');
+      const q = cardQuestion(card);
+      if (!q) return; // question no longer indexed - nothing to reveal
       const reveal = !card.dataset.revealed;
       card.dataset.revealed = reveal ? '1' : '';
-      card.querySelector('.opt-zone').innerHTML = optionsStaticHTML(cardQuestion(card), { reveal });
+      card.querySelector('.opt-zone').innerHTML = optionsStaticHTML(q, { reveal });
       const ex = card.querySelector('.explain');
-      if (reveal) { ex.innerHTML = explainInner(cardQuestion(card)); ex.classList.remove('hidden'); }
+      if (reveal) { ex.innerHTML = explainInner(q); ex.classList.remove('hidden'); }
       else ex.classList.add('hidden');
       btn.textContent = reveal ? 'Hide answer' : 'Show answer';
     }));

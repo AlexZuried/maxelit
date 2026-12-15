@@ -50,7 +50,17 @@
   function loadState() {
     const saved = store.get(stateKey(def.id), null);
     const deadline = Date.now() + def.duration_minutes * 60000;
-    if (saved && !saved.submitted && saved.deadline > Date.now() + 1000) {
+    if (saved && saved.submitted && saved.result) {
+      // keep submitted runs reviewable after a reload (renderResult uses
+      // Bank.getAsync so the lazy year chunks load on demand)
+      return saved;
+    }
+    if (saved && !saved.submitted && saved.started) {
+      if (saved.deadline > Date.now() + 1000) return saved;
+      // the clock ran out while the page was closed: restore the run and
+      // auto-submit it. resetting here would hand back a full timer with a
+      // clean answer sheet - an easy way to cheat the duration.
+      saved.expired = true;
       return saved;
     }
     return { started: false, deadline, answers: {}, marked: [], idx: 0, submitted: false };
@@ -81,6 +91,18 @@
         submitted = true;
         questions = [];
         renderResult(run.result);
+      } else if (run.started && run.expired) {
+        // grade what was answered instead of offering a fresh timer
+        try {
+          await materialize();
+          run.deadline = Date.now();
+          submit(true);
+        } catch (e) {
+          console.warn('Maxelit: could not grade expired attempt', e);
+          store.remove(stateKey(def.id));
+          run = { started: false, deadline: Date.now() + def.duration_minutes * 60000, answers: {}, marked: [], idx: 0, submitted: false };
+          renderInstructions(false);
+        }
       } else if (run.started) {
         renderInstructions(true);
       } else {
@@ -169,6 +191,13 @@
       '</div></aside></div>';
 
     $('#t-submit').addEventListener('click', () => confirmSubmit());
+    // one delegated listener survives every paintPalette() innerHTML rebuild
+    $('#t-palette').addEventListener('click', e => {
+      const b = e.target.closest('.pal-btn');
+      if (!b) return;
+      run.idx = parseInt(b.dataset.i, 10);
+      renderQuestion(); paintPalette(); saveState();
+    });
     $('#t-clear').addEventListener('click', () => { run.answers[questions[run.idx].uid] = []; paintPalette(); renderQuestion(); saveState(); });
     $('#t-prev').addEventListener('click', () => { if (run.idx > 0) { run.idx--; renderQuestion(); paintPalette(); saveState(); } });
     $('#t-next').addEventListener('click', () => { if (run.idx < questions.length - 1) { run.idx++; renderQuestion(); paintPalette(); saveState(); } else confirmSubmit(); });
@@ -223,7 +252,10 @@
       paintPalette(); saveState();
     }));
     const intIn = $('#t-int');
-    if (intIn) intIn.addEventListener('input', () => { run.answers[q.uid] = intIn.value.trim() ? [intIn.value.trim()] : []; paintPalette(); saveState(); });
+    if (intIn) intIn.addEventListener('input', debounce(() => {
+      run.answers[q.uid] = intIn.value.trim() ? [intIn.value.trim()] : [];
+      paintPalette(); saveState();
+    }, 250));
   }
 
   function paintPalette() {
@@ -238,10 +270,6 @@
       if (i === run.idx) cls += ' current';
       return '<button class="' + cls + '" data-i="' + i + '" aria-label="Question ' + (i + 1) + (answered ? ', answered' : '') + (marked ? ', marked' : '') + '">' + (i + 1) + '</button>';
     }).join('');
-    pal.querySelectorAll('.pal-btn').forEach(b => b.addEventListener('click', () => {
-      run.idx = parseInt(b.dataset.i, 10);
-      renderQuestion(); paintPalette(); saveState();
-    }));
   }
 
   function startTimer() {
@@ -375,23 +403,27 @@
     }
 
     const review = $('#r-review');
-    r.details.forEach((d, i) => {
-      const q = MX.Bank.get(d.uid);
-      if (!q) return;
-      const card = document.createElement('div');
-      card.className = 'q-card';
-      card.style.marginBottom = '16px';
-      const yourPick = d.picked.length ? d.picked : null;
+    // details reference lazy-bank questions; after a reload the year chunks are
+    // not loaded yet, so plain Bank.get() would silently drop every card.
+    Promise.all(r.details.map(d => MX.Bank.getAsync(d.uid))).then(qs => {
+      r.details.forEach((d, i) => {
+        const q = qs[i];
+        if (!q) return;
+        const card = document.createElement('div');
+        card.className = 'q-card';
+        card.style.marginBottom = '16px';
+        const yourPick = d.picked.length ? d.picked : null;
       const optsHTML = q.options.length ? '<div class="options options--static">' + q.options.map(o => {
         let cls = 'opt';
         if (q.hasAnswer && o.correct) cls += ' is-correct';
         else if (yourPick && yourPick.includes(o.label) && !o.correct) cls += ' is-wrong';
         return '<div class="' + cls + '"><span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span><span class="opt-state">' + icon('check', 18) + '</span></div>';
       }).join('') + '</div>' : '';
-      card.innerHTML = questionHeadHTML(q, { index: i, total: r.total }) + optsHTML +
-        (yourPick ? '<p class="small muted mb-0 mt-16"><b>Your answer:</b> ' + escapeHTML(yourPick.join(', ')) + ' &nbsp;·&nbsp; <b>Status:</b> ' + d.status + '</p>' : '<p class="small muted mb-0 mt-16"><b>Not attempted</b></p>') +
-        (q.hasAnswer || q.solutionText ? '<div class="explain">' + '<div class="explain-title">' + icon('info', 17) + ' Solution</div>' + explanationHTML(q, yourPick) + '</div>' : '');
-      review.appendChild(card);
+        card.innerHTML = questionHeadHTML(q, { index: i, total: r.total }) + optsHTML +
+          (yourPick ? '<p class="small muted mb-0 mt-16"><b>Your answer:</b> ' + escapeHTML(yourPick.join(', ')) + ' &nbsp;·&nbsp; <b>Status:</b> ' + d.status + '</p>' : '<p class="small muted mb-0 mt-16"><b>Not attempted</b></p>') +
+          (q.hasAnswer || q.solutionText ? '<div class="explain">' + '<div class="explain-title">' + icon('info', 17) + ' Solution</div>' + explanationHTML(q, yourPick) + '</div>' : '');
+        review.appendChild(card);
+      });
     });
 
     $('#r-retake').addEventListener('click', () => {

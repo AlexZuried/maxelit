@@ -63,7 +63,12 @@
       const root = $('#exam-root');
 
       if (!meta) {
-        root.innerHTML = emptyState('search', 'Exam not found', 'The exam you are looking for is not in the catalog.',
+        // distinguish a bad link from a failed catalog fetch
+        const dataFailed = !MX.Bank.exams.length;
+        root.innerHTML = emptyState(dataFailed ? 'refresh' : 'search',
+          dataFailed ? 'Exam data failed to load' : 'Exam not found',
+          dataFailed ? 'The question catalog could not be fetched. Check your connection and refresh the page.'
+                     : 'The exam you are looking for is not in the catalog.',
           '<a class="btn btn--primary" href="exams.html">Browse all exams</a>');
         return;
       }

@@ -31,17 +31,27 @@
   }
 
   function populateSubjectSelect(sel, exam, year) {
-    const subjects = MX.Bank.subjects(exam || null).filter(s => {
-      if (!year) return true;
-      return MX.Bank.filter({ exam: exam, year: year, subject: s }).length > 0;
-    });
+    // one pass over the bank instead of one full filter per subject option
+    const counts = {};
+    if (year) {
+      MX.Bank.all().forEach(q => {
+        if (q.exam === exam && q.year === String(year)) counts[q.subject] = (counts[q.subject] || 0) + 1;
+      });
+    }
+    const subjects = MX.Bank.subjects(exam || null).filter(s => !year || (counts[s] || 0) > 0);
     sel.innerHTML = '<option value="">All subjects</option>' +
       subjects.map(s => '<option value="' + escapeHTML(s) + '">' + escapeHTML(s) + '</option>').join('');
   }
 
   function populateChapterSelect(sel, exam, subject, year) {
+    const counts = {};
+    if (year && exam) {
+      MX.Bank.all().forEach(q => {
+        if (q.exam === exam) counts[q.chapter] = (counts[q.chapter] || 0) + 1;
+      });
+    }
     const chapters = MX.Bank.chapters(exam || null, subject || null)
-      .filter(c => !year || !exam || MX.Bank.filter({ exam: exam, year: year, chapter: c.chapter }).length > 0)
+      .filter(c => !year || !exam || (counts[c.chapter] || 0) > 0)
       .sort((a, b) => a.display.localeCompare(b.display));
     sel.innerHTML = '<option value="">All topics</option>' + chapters.map(c =>
       '<option value="' + escapeHTML(c.chapter) + '">' + escapeHTML(c.display) + (c.count ? ' (' + c.count + ')' : '') + '</option>').join('');
