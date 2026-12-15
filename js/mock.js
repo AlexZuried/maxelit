@@ -226,13 +226,13 @@
     if (q.type === 'mcqm') {
       inputHTML = '<div class="options">' + q.options.map(o =>
         '<button type="button" class="opt' + (picked.includes(o.label) ? ' is-selected' : '') + '" data-label="' + escapeHTML(o.label) + '">' +
-        '<span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span></button>').join('') + '</div>';
+        '<span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + MX.UI.mrender(o.text) + '</span></button>').join('') + '</div>';
     } else if (q.type === 'integer') {
       inputHTML = '<div class="flex mt-16" style="gap:10px"><input class="input" id="t-int" type="text" inputmode="decimal" placeholder="Type your answer" style="max-width:320px" value="' + escapeHTML(picked[0] || '') + '"></div>';
     } else {
       inputHTML = '<div class="options">' + q.options.map(o =>
         '<button type="button" class="opt' + (picked[0] === o.label ? ' is-selected' : '') + '" data-label="' + escapeHTML(o.label) + '">' +
-        '<span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span></button>').join('') + '</div>';
+        '<span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + MX.UI.mrender(o.text) + '</span></button>').join('') + '</div>';
     }
 
     $('#t-qarea').innerHTML = '<div class="q-card">' + questionHeadHTML(q, { index: run.idx, total: questions.length }) + inputHTML + '</div>';
@@ -417,7 +417,7 @@
         let cls = 'opt';
         if (q.hasAnswer && o.correct) cls += ' is-correct';
         else if (yourPick && yourPick.includes(o.label) && !o.correct) cls += ' is-wrong';
-        return '<div class="' + cls + '"><span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span><span class="opt-state">' + icon('check', 18) + '</span></div>';
+        return '<div class="' + cls + '"><span class="opt-label">' + escapeHTML(o.label) + '</span><span class="opt-text">' + MX.UI.mrender(o.text) + '</span><span class="opt-state">' + icon('check', 18) + '</span></div>';
       }).join('') + '</div>' : '';
         card.innerHTML = questionHeadHTML(q, { index: i, total: r.total }) + optsHTML +
           (yourPick ? '<p class="small muted mb-0 mt-16"><b>Your answer:</b> ' + escapeHTML(yourPick.join(', ')) + ' &nbsp;·&nbsp; <b>Status:</b> ' + d.status + '</p>' : '<p class="small muted mb-0 mt-16"><b>Not attempted</b></p>') +

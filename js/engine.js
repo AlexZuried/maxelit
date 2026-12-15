@@ -113,18 +113,37 @@
     }
 
     _renderMCQ(container, q, res) {
+      const answered = !!res;
       container.innerHTML = '<div class="options">' + q.options.map((o, i) =>
-        '<button class="opt" data-label="' + escapeHTML(o.label) + '" type="button">' +
+        '<button class="opt" data-label="' + escapeHTML(o.label) + '" type="button" aria-pressed="false">' +
         '<span class="opt-label">' + escapeHTML(o.label) + '</span>' +
-        '<span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span>' +
+        '<span class="opt-text">' + MX.UI.mrender(o.text) + '</span>' +
         '<span class="opt-state">' + icon('check', 18) + '</span></button>'
-      ).join('') + '</div>';
-      container.querySelectorAll('.opt').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (res && this.results.get(q.uid)) return; // locked after answering
-          if (!q.hasAnswer) { this._selfAssess(q, [btn.dataset.label]); return; }
-          this._answerMCQ(q, btn.dataset.label);
+      ).join('') + '</div>' +
+      (answered ? '' :
+        '<div class="check-row mt-16"><button class="btn btn--primary" id="mcq-check" type="button" disabled>' + icon('check', 16) + ' Check answer</button>' +
+        '<span class="hint check-hint" style="margin:0">Pick an option, then check.</span></div>');
+
+      const btns = Array.from(container.querySelectorAll('.opt'));
+      const checkBtn = container.querySelector('#mcq-check');
+      const select = label => {
+        if (this.results.get(q.uid)) return;
+        btns.forEach(b => {
+          const on = b.dataset.label === label;
+          b.classList.toggle('is-selected', on);
+          b.setAttribute('aria-pressed', on);
         });
+        if (checkBtn) checkBtn.disabled = false;
+      };
+      btns.forEach(btn => btn.addEventListener('click', () => {
+        if (!q.hasAnswer) { this._selfAssess(q, [btn.dataset.label]); return; }
+        select(btn.dataset.label);
+      }));
+      if (checkBtn) checkBtn.addEventListener('click', () => {
+        if (this.results.get(q.uid)) return;
+        const picked = btns.filter(b => b.classList.contains('is-selected')).map(b => b.dataset.label);
+        if (!picked.length) { toast('Select an option first.', 'info'); return; }
+        this._grade(q, picked);
       });
       if (res) this._paintAnswered(q, res);
     }
@@ -152,7 +171,7 @@
         if (!q.hasAnswer) { this._selfAssess(q, picked); return; }
         this._grade(q, picked);
       });
-      if (res) this._paintAnswered(q, res);
+      if (res) { const mc = container.querySelector('#multi-check'); if (mc) { mc.disabled = true; mc.innerHTML = 'Checked'; } this._paintAnswered(q, res); }
     }
 
     _renderInteger(container, q, res) {
@@ -199,6 +218,8 @@
     }
 
     _answerMCQ(q, label) { this._grade(q, [label]); }
+    /* _answerMCQ kept for compatibility - MCQs now grade through the
+       explicit Check answer button (see _renderMCQ). */
 
     /* Questions whose official key is not machine-readable: reveal the solution
        and let the student self-assess honestly. */
@@ -261,7 +282,11 @@
       const intIn = card.querySelector('#int-input');
       if (intIn) intIn.disabled = true;
       const intChk = card.querySelector('#int-check');
-      if (intChk) intChk.disabled = true;
+      if (intChk) { intChk.disabled = true; }
+      const mcqChk = card.querySelector('#mcq-check');
+      if (mcqChk) { mcqChk.disabled = true; mcqChk.innerHTML = 'Checked'; }
+      const hint = card.querySelector('.check-hint');
+      if (hint) hint.textContent = '';
     }
 
     _showExplain(q, picked) {
@@ -325,6 +350,10 @@
           if (btn && !btn.disabled) { btn.click(); return; }
           e.preventDefault();
         }
+        if (e.key === 'Enter' && !this.results.get(q.uid)) {
+          const chk = this.el.querySelector('#mcq-check') || this.el.querySelector('#multi-check');
+          if (chk && !chk.disabled) { e.preventDefault(); chk.click(); return; }
+        }
         if (e.key === 'ArrowRight') this.next();
         if (e.key === 'ArrowLeft') this.prev();
       };
@@ -373,7 +402,7 @@
           ? (q.correctLabels.join(', ') || ((q.answerText.match(/-?\d+(?:\.\d+)?/g) || [q.answerText]).join(', ')))
           : '—';
         return '<div class="review-item">' + ic +
-          '<span class="ri-text">Q' + (i + 1) + '. ' + escapeHTML(q.text.replace(/\n/g, ' ').slice(0, 90)) + (q.text.length > 90 ? '…' : '') + '</span>' +
+          '<span class="ri-text">Q' + (i + 1) + '. ' + (window.MX.Math ? MX.Math.renderPlain(q.text.replace(/\s+/g, ' ').slice(0, 90)) : escapeHTML(q.text.replace(/\s+/g, ' ').slice(0, 90))) + (q.text.length > 90 ? '…' : '') + '</span>' +
           '<span class="ri-ans">Ans: ' + escapeHTML(ansTxt) + '</span></div>';
       }).join('');
 

@@ -218,6 +218,7 @@
     const burger = $('#nav-burger');
     const panel = $('#mobile-nav');
     if (burger && panel) {
+      if (!burger.innerHTML) burger.innerHTML = icon('menu', 20); // visible before first toggle
       burger.addEventListener('click', () => {
         const open = panel.classList.toggle('open');
         burger.setAttribute('aria-expanded', open);
@@ -253,6 +254,17 @@
     return { mcq: 'MCQ', mcqm: 'Multi-correct', integer: 'Numerical', subjective: 'Subjective', 'fill-blanks': 'Fill blanks', 't/f': 'True / False' }[t] || t;
   }
 
+  /* Short paper label for badges: strips the exam name and year already
+     shown elsewhere on the card ("JEE Main 2026 (Online) 8th April Evening Shift"
+     -> "(Online) 8th April Evening Shift"). */
+  function paperShortTitle(q) {
+    let t = String(q.paperTitle || '');
+    if (q.exam) t = t.replace(q.exam, ' ');
+    if (q.year) t = t.replace(new RegExp('(\\b' + q.year + '\\b)'), ' ');
+    t = t.replace(/\s+/g, ' ').trim().replace(/^[-–·\s]+/, '');
+    return t ? q.year + ' · ' + (t.length > 40 ? t.slice(0, 40) + '…' : t) : String(q.year || '');
+  }
+
   function questionHeadHTML(q, opts) {
     opts = opts || {};
     return '<div class="q-top"><div class="q-tags">' +
@@ -262,9 +274,34 @@
       '<span class="badge">' + escapeHTML(q.chapterDisplay) + '</span>' +
       '<span class="badge diff-chip diff-' + escapeHTML(q.difficulty) + '">' + escapeHTML(q.difficulty) + '</span>' +
       '<span class="badge">' + escapeHTML(typeLabel(q.type)) + '</span>' +
+      (opts.yearBadge && q.year ? '<span class="badge badge--primary">' + escapeHTML(paperShortTitle(q)) + '</span>' : '') +
       '<span class="badge badge--primary">+' + q.marks[0] + ' / ' + q.marks[1] + '</span>' +
       '</div><div class="q-actions"></div></div>' +
-      '<div class="q-text">' + escapeHTML(q.text).replace(/\n/g, '<br>') + '</div>';
+      '<div class="q-text">' + questionTextHTML(q) + '</div>';
+  }
+
+  /* Question text: typeset math, then swap [Image N] markers for real figures
+     from q.images (hotlinked, lazy). Markers without a matching image become
+     a subtle "Figure" chip so students know a diagram belongs there. */
+  function figureHTML(img, n) {
+    if (img && img.url) {
+      return '<figure class="q-figure"><img src="' + escapeHTML(img.url) + '" alt="' +
+        escapeHTML(img.alt || ('Figure ' + n)) + '" loading="lazy" referrerpolicy="no-referrer"></figure>';
+    }
+    return '<span class="q-figure-missing">Figure ' + n + ' unavailable</span>';
+  }
+
+  function questionTextHTML(q) {
+    let html = mrender(q.text);
+    const images = q.images || [];
+    html = html.replace(/\[Image (\d+)\]/g, (all, n) => {
+      const img = images[parseInt(n, 10) - 1];
+      return img && img.url ? '<span class="q-fig-wrap">' + figureHTML(img, n) + '</span>' : ' <span class="q-figure-missing">Figure ' + n + ' below</span> ';
+    });
+    if (images.length && !/\[Image \d+\]/.test(q.text || '')) {
+      html += images.map((img, i) => figureHTML(img, i + 1)).join('');
+    }
+    return html;
   }
 
   function optionsStaticHTML(q, opts) {
@@ -272,7 +309,7 @@
     return '<div class="options options--static">' + q.options.map(o =>
       '<div class="opt' + (opts.reveal && o.correct ? ' is-correct' : '') + '">' +
       '<span class="opt-label">' + escapeHTML(o.label) + '</span>' +
-      '<span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span>' +
+      '<span class="opt-text">' + mrender(o.text) + '</span>' +
       '<span class="opt-state">' + icon('check', 18) + '</span></div>'
     ).join('') + '</div>';
   }
@@ -284,17 +321,24 @@
     return q.answerText || '—';
   }
 
+  /* Math-aware rendering with graceful fallback when js/math.js is absent. */
+  function mrender(text) {
+    if (window.MX && MX.Math && MX.Math.render) return MX.Math.render(text);
+    return escapeHTML(text).replace(/\n/g, '<br>');
+  }
+
   function explanationHTML(q, yourLabels) {
     let html = '';
     if (q.hasAnswer || q.answerText) {
-      html += '<div class="answer-tag">' + icon('check', 15) + ' Correct answer: ' + escapeHTML(answerDisplay(q)) +
+      html += '<div class="answer-tag">' + icon('check', 15) + ' Correct answer: <span class="answer-tag-math">' + mrender(answerDisplay(q)) + '</span>' +
         (q.answerInferred ? ' <span style="font-weight:500;opacity:.85">(matched from solution)</span>' : '') + '</div>';
     }
     if (yourLabels && yourLabels.length) {
       html += '<p class="small" style="margin:0 0 10px">Your answer: <strong>' + escapeHTML(yourLabels.join(', ')) + '</strong></p>';
     }
     if (q.solutionText) {
-      html += '<div class="explain-body">' + escapeHTML(q.solutionText) + '</div>';
+      html += '<div class="explain-body">' + q.solutionText.split(/\n+/).filter(Boolean).map(par =>
+        '<p>' + mrender(par) + '</p>').join('') + '</div>';
     } else if (!q.hasAnswer) {
       html += '<div class="explain-body muted">No solution is available for this question yet.</div>';
     }
@@ -362,5 +406,5 @@
   });
 
   window.MX = window.MX || {};
-  window.MX.UI = { icon, toast, modal, confirmModal, closeModal, examBadge, examAccent, typeLabel, questionHeadHTML, optionsStaticHTML, explanationHTML, bookmarkBtn, emptyState, loginPrompt, ICONS };
+  window.MX.UI = { icon, toast, modal, confirmModal, closeModal, examBadge, examAccent, typeLabel, questionHeadHTML, questionTextHTML, optionsStaticHTML, explanationHTML, bookmarkBtn, emptyState, loginPrompt, mrender, ICONS };
 })();

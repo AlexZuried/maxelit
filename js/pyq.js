@@ -9,7 +9,24 @@
   const { icon, toast, emptyState, questionHeadHTML, optionsStaticHTML, explanationHTML, bookmarkBtn } = MX.UI;
 
   const PER_PAGE = 8;
-  let state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null };
+  const SORTS = [
+    ['latest', 'Newest year first'],
+    ['oldest', 'Oldest year first'],
+    ['subject', 'Subject A-Z'],
+    ['difficulty', 'Easy to Hard']
+  ];
+  const DIFF_ORDER = { Easy: 0, Moderate: 1, Hard: 2 };
+  let state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null, sort: 'latest' };
+
+  function sortedList(list) {
+    const by = state.sort;
+    const out = list.slice();
+    if (by === 'latest') out.sort((a, b) => b.year.localeCompare(a.year) || (a.number || 0) - (b.number || 0));
+    else if (by === 'oldest') out.sort((a, b) => a.year.localeCompare(b.year) || (a.number || 0) - (b.number || 0));
+    else if (by === 'subject') out.sort((a, b) => a.subject.localeCompare(b.subject) || b.year.localeCompare(a.year));
+    else if (by === 'difficulty') out.sort((a, b) => (DIFF_ORDER[a.difficulty] ?? 9) - (DIFF_ORDER[b.difficulty] ?? 9) || b.year.localeCompare(a.year));
+    return out;
+  }
 
   function paperCount(p) { return p.questionCount != null ? p.questionCount : p.questions.length; }
 
@@ -79,7 +96,7 @@
           await MX.Bank.loadExamAll(state.exam);
         }
       }
-      list = MX.Bank.filter({ exam: state.exam, year: state.year, subject: state.subject, difficulty: state.difficulty, search: state.search });
+      list = sortedList(MX.Bank.filter({ exam: state.exam, year: state.year, subject: state.subject, difficulty: state.difficulty, search: state.search }));
     }
 
     const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
@@ -93,6 +110,13 @@
         '<a class="btn btn--primary btn--sm" href="practice.html?paper=' + encodeURIComponent(state.paperId) + '">' + icon('play', 14) + ' Practice this paper</a></div>' +
         '<h3 class="year-group-title" style="margin-top:6px">' + escapeHTML(paper.title) +
         '<span class="badge">' + list.length + ' questions</span></h3>';
+    } else {
+      const sortLabel = (SORTS.find(s => s[0] === state.sort) || SORTS[0])[1];
+      const from = list.length ? (state.page - 1) * PER_PAGE + 1 : 0;
+      const to = Math.min(state.page * PER_PAGE, list.length);
+      html += '<div class="results-bar"><span class="results-count">' +
+        icon('list', 15) + ' Showing <b>' + from + '\u2013' + to + '</b> of <b>' + list.length.toLocaleString() + '</b> question' + (list.length === 1 ? '' : 's') + '</span>' +
+        '<span class="results-sort">' + icon('layers', 15) + ' ' + escapeHTML(sortLabel) + '</span></div>';
     }
     if (!slice.length) {
       html += emptyState('search', 'No questions found', 'Adjust the filters or search with a different keyword.');
@@ -100,9 +124,10 @@
       html += '<div id="q-list">' + slice.map(q => questionReviewHTML(q)).join('') + '</div>';
       if (totalPages > 1) {
         html += '<div class="pagination">' +
-          '<button class="page-btn" id="pg-prev"' + (state.page <= 1 ? ' disabled' : '') + '>&larr; Prev</button>' +
-          '<span class="page-info">Page ' + state.page + ' of ' + totalPages + ' · ' + list.length + ' questions</span>' +
-          '<button class="page-btn" id="pg-next"' + (state.page >= totalPages ? ' disabled' : '') + '>Next &rarr;</button></div>';
+          '<button class="page-btn" id="pg-prev"' + (state.page <= 1 ? ' disabled' : '') + ' aria-label="Previous page">&larr;</button>' +
+          pageButtons(state.page, totalPages) +
+          '<button class="page-btn" id="pg-next"' + (state.page >= totalPages ? ' disabled' : '') + ' aria-label="Next page">&rarr;</button></div>' +
+          '<div class="page-info center">Page ' + state.page + ' of ' + totalPages + ' · ' + list.length + ' questions</div>';
       }
     }
     main.innerHTML = html;
@@ -111,6 +136,9 @@
     if (back) back.addEventListener('click', () => { state.paperId = null; state.tab = 'papers'; syncTabs(); papersView(); });
     const prev = $('#pg-prev'); if (prev) prev.addEventListener('click', () => { state.page--; renderQuestions(); });
     const next = $('#pg-next'); if (next) next.addEventListener('click', () => { state.page++; renderQuestions(); });
+    main.querySelectorAll('[data-page-jump]').forEach(btn => btn.addEventListener('click', () => {
+      state.page = parseInt(btn.dataset.pageJump, 10); renderQuestions();
+    }));
 
     main.querySelectorAll('.qa-toggle').forEach(btn => btn.addEventListener('click', () => {
       const card = btn.closest('.q-card');
@@ -135,9 +163,22 @@
     return '<div class="explain-title">' + icon('info', 17) + ' Solution</div>' + explanationHTML(q);
   }
 
+  /* Windowed page numbers: 1 ... p-1 p p+1 ... last */
+  function pageButtons(page, total) {
+    const nums = new Set([1, total, page - 1, page, page + 1]);
+    const ordered = Array.from(nums).filter(n => n >= 1 && n <= total).sort((a, b) => a - b);
+    let html = '', last = 0;
+    ordered.forEach(n => {
+      if (last && n - last > 1) html += '<span class="page-ellipsis">\u2026</span>';
+      html += '<button class="page-btn' + (n === page ? ' current' : '') + '" data-page-jump="' + n + '"' + (n === page ? ' aria-current="page"' : '') + '>' + n + '</button>';
+      last = n;
+    });
+    return html;
+  }
+
   function questionReviewHTML(q) {
     return '<div class="q-card mb-16" data-uid="' + escapeHTML(q.uid) + '" style="margin-bottom:16px">' +
-      questionHeadHTML(q) +
+      questionHeadHTML(q, { yearBadge: true }) +
       '<div class="opt-zone">' + optionsStaticHTML(q, {}) + '</div>' +
       '<div class="explain hidden"></div>' +
       '<div class="mt-16"><button class="btn btn--soft btn--sm qa-toggle">Show answer</button></div></div>';
@@ -156,7 +197,10 @@
       if (params.get('paper')) { state.tab = 'questions'; state.paperId = params.get('paper'); }
       if (params.get('year')) state.year = params.get('year');
 
-      const examSel = $('#pf-exam'), yearSel = $('#pf-year'), subjSel = $('#pf-subject'), diffSel = $('#pf-difficulty'), search = $('#pf-search');
+      const examSel = $('#pf-exam'), yearSel = $('#pf-year'), subjSel = $('#pf-subject'), diffSel = $('#pf-difficulty'), search = $('#pf-search'), sortSel = $('#pf-sort');
+      sortSel.innerHTML = SORTS.map(s => '<option value="' + s[0] + '">' + s[1] + '</option>').join('');
+      sortSel.value = state.sort;
+      sortSel.addEventListener('change', () => { state.sort = sortSel.value; state.page = 1; if (state.tab === 'questions') renderQuestions(); });
       const fillYears = () => {
         const years = MX.Bank.years(state.exam || null);
         yearSel.innerHTML = '<option value="">All years</option>' + years.map(y => '<option>' + escapeHTML(y) + '</option>').join('');
@@ -191,7 +235,7 @@
         syncTabs(); rerender();
       }, 300));
       $('#pf-reset').addEventListener('click', () => {
-        state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null };
+        state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null, sort: state.sort };
         examSel.value = ''; fillYears(); fillSubjects(); diffSel.value = ''; search.value = '';
         syncTabs(); papersView();
       });

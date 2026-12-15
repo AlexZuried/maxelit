@@ -152,6 +152,7 @@
           difficulty: q.difficulty || 'Moderate',
           marks: Array.isArray(q.marks) && q.marks.length === 2 ? q.marks : [1, 0],
           text: ((q.question && q.question.text) || []).join('\n'),
+          images: (q.question && Array.isArray(q.question.images)) ? q.question.images : [],
           options,
           hasAnswer: ans.labels.length > 0 || (answerText && /-?\d/.test(answerText)),
           correctLabels: ans.labels,
