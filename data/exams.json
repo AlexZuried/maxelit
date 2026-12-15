@@ -1,0 +1,92 @@
+{
+  "schema": {
+    "version": 1,
+    "description": "Exam category metadata for the Maxelit platform. Each exam groups the question bank shown across the site. The 'name' field must match the exam keys used in the question bank files."
+  },
+  "exams": [
+    {
+      "id": "ssc-cgl",
+      "name": "SSC CGL",
+      "full_name": "SSC Combined Graduate Level",
+      "category": "Government Recruitment",
+      "tagline": "Tier-1 pattern practice across reasoning, general awareness, quant and English.",
+      "description": "The Staff Selection Commission recruits graduates into Group B and C posts across central ministries and departments. Practice Tier-1 style MCQs with negative marking.",
+      "subjects": ["General Intelligence and Reasoning", "General Awareness", "Quantitative Aptitude", "English Comprehension"],
+      "icon": "briefcase",
+      "accent": "#F59E0B",
+      "marks": [2, -0.5]
+    },
+    {
+      "id": "ibps-po",
+      "name": "IBPS PO",
+      "full_name": "IBPS Probationary Officer",
+      "category": "Banking",
+      "tagline": "Prelims-speed sets for reasoning, quant, English and banking awareness.",
+      "description": "The Institute of Banking Personnel Selection conducts the PO exam for public sector banks. Practice prelims-pattern MCQs with speed-focused timed sets.",
+      "subjects": ["Reasoning Ability", "Quantitative Aptitude", "English Language", "Banking Awareness"],
+      "icon": "bank",
+      "accent": "#0EA5E9",
+      "marks": [1, -0.25]
+    },
+    {
+      "id": "rrb-ntpc",
+      "name": "RRB NTPC",
+      "full_name": "Railway Recruitment Board Non-Technical Popular Categories",
+      "category": "Railways",
+      "tagline": "CBT-1 style mixed sets covering maths, reasoning, GK and science.",
+      "description": "Railway Recruitment Boards hire for non-technical popular categories across Indian Railways. Practice CBT-1 pattern questions with one-third negative marking.",
+      "subjects": ["Mathematics", "General Intelligence and Reasoning", "General Awareness", "General Science"],
+      "icon": "train",
+      "accent": "#10B981",
+      "marks": [1, -0.33]
+    },
+    {
+      "id": "upsc-cse-prelims",
+      "name": "UPSC CSE Prelims",
+      "full_name": "UPSC Civil Services Examination (Preliminary)",
+      "category": "Civil Services",
+      "tagline": "GS Paper-1 style conceptual questions on polity, history, geography and more.",
+      "description": "The Civil Services Preliminary General Studies Paper-1 tests conceptual clarity across polity, history, geography, economy and environment. Practice UPSC-level MCQs with 0.66 negative marking.",
+      "subjects": ["Polity and Governance", "History", "Geography", "Economy", "Environment and Ecology"],
+      "icon": "landmark",
+      "accent": "#8B5CF6",
+      "marks": [2, -0.66]
+    },
+    {
+      "id": "cuet-ug",
+      "name": "CUET (UG)",
+      "full_name": "Common University Entrance Test (UG)",
+      "category": "Entrance Test",
+      "tagline": "English and General Test practice for central university admissions.",
+      "description": "CUET (UG) is the common entrance test for undergraduate admissions in central and participating universities. Practice language and General Test questions in the +5/-1 pattern.",
+      "subjects": ["English", "General Test"],
+      "icon": "book",
+      "accent": "#EC4899",
+      "marks": [5, -1]
+    },
+    {
+      "id": "jee-main",
+      "name": "JEE Main",
+      "full_name": "Joint Entrance Examination (Main)",
+      "category": "Engineering Entrance",
+      "tagline": "18,000+ previous-year questions from 2002-2026 with official +4/-1 marking.",
+      "description": "JEE Main is the national engineering entrance examination for NITs, IIITs and other institutions. Practice chapter-wise MCQs in the exact +4/-1 marking scheme.",
+      "subjects": ["Physics", "Chemistry", "Mathematics"],
+      "icon": "atom",
+      "accent": "#4A3AFF",
+      "marks": [4, -1]
+    },
+    {
+      "id": "jee-advanced",
+      "name": "JEE Advanced",
+      "full_name": "Joint Entrance Examination (Advanced)",
+      "category": "Engineering Entrance",
+      "tagline": "3,900 real questions back to 1978 - the deepest JEE Advanced bank anywhere.",
+      "description": "JEE Advanced is the entrance examination for the IITs. Expect tougher, multi-concept questions including multiple-correct options. Build depth with focused practice.",
+      "subjects": ["Physics", "Chemistry", "Mathematics"],
+      "icon": "flask",
+      "accent": "#F43F5E",
+      "marks": [3, -1]
+    }
+  ]
+}
