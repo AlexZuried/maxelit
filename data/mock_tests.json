@@ -1,0 +1,61 @@
+{
+  "schema": {
+    "version": 1,
+    "description": "Mock test definitions. Each test either lists question_uids directly or draws a random, seeded sample from the bank via sources: {exam, year (optional, defaults to latest), subjects (optional), count}. Marking follows each question's own marks array."
+  },
+  "tests": [
+    {
+      "id": "ssc-cgl-tier1-mock",
+      "title": "SSC CGL Tier-1 Full Mock",
+      "description": "25 mixed questions in the real Tier-1 pattern: reasoning, general awareness, quantitative aptitude and English, with +2/-0.5 marking.",
+      "sources": [{ "exam": "SSC CGL", "count": 25 }],
+      "duration_minutes": 25
+    },
+    {
+      "id": "ibps-po-prelims-speed",
+      "title": "IBPS PO Prelims Speed Test",
+      "description": "20 prelims-pattern questions against the clock - reasoning, quant, English and banking awareness with +1/-0.25 marking.",
+      "sources": [{ "exam": "IBPS PO", "count": 20 }],
+      "duration_minutes": 15
+    },
+    {
+      "id": "rrb-ntpc-cbt1-mock",
+      "title": "RRB NTPC CBT-1 Mock",
+      "description": "20 CBT-1 style questions across mathematics, reasoning, general awareness and science, with one-third negative marking.",
+      "sources": [{ "exam": "RRB NTPC", "count": 20 }],
+      "duration_minutes": 18
+    },
+    {
+      "id": "upsc-prelims-gs-mock",
+      "title": "UPSC CSE Prelims GS Mock",
+      "description": "15 General Studies Paper-1 questions across polity, history, geography, economy and environment, with +2/-0.66 marking.",
+      "sources": [{ "exam": "UPSC CSE Prelims", "count": 15 }],
+      "duration_minutes": 15
+    },
+    {
+      "id": "cuet-general-mock",
+      "title": "CUET (UG) Combined Mock",
+      "description": "10 questions from English and the General Test in the +5/-1 CUET pattern - a quick scoring check.",
+      "sources": [{ "exam": "CUET (UG)", "count": 10 }],
+      "duration_minutes": 12
+    },
+    {
+      "id": "jee-main-simulator",
+      "title": "JEE Main Simulator",
+      "description": "30 questions drawn from the latest JEE Main year - Physics, Chemistry and Mathematics with the official +4/-1 marking.",
+      "sources": [
+        { "exam": "JEE Main", "subjects": ["Physics"], "count": 10 },
+        { "exam": "JEE Main", "subjects": ["Chemistry"], "count": 10 },
+        { "exam": "JEE Main", "subjects": ["Mathematics"], "count": 10 }
+      ],
+      "duration_minutes": 45
+    },
+    {
+      "id": "jee-advanced-challenge",
+      "title": "JEE Advanced Challenge",
+      "description": "15 tough multi-concept questions from recent JEE Advanced papers. Expect multi-correct and numerical types.",
+      "sources": [{ "exam": "JEE Advanced", "count": 15 }],
+      "duration_minutes": 30
+    }
+  ]
+}
