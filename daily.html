@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Daily Practice - Maxelit</title>
+<meta name="description" content="A fresh five-question challenge every day from across the question bank. Keep your streak alive and build consistency.">
+<link rel="canonical" href="https://alexzuried.github.io/maxelit/daily.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Maxelit">
+<meta property="og:title" content="Daily Practice - Maxelit">
+<meta property="og:description" content="A fresh five-question challenge every day from across the question bank. Keep your streak alive and build consistency.">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body data-page="daily">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container nav-wrap">
+    <a class="brand" href="index.html"><svg class="logo-mark" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A3AFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><path d="M18 46 L18 22 L32 36 L46 22 L46 46" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>maxelit</span></a>
+    <nav class="main-nav" id="primary-nav" aria-label="Primary">
+        <a class="nav-link" href="exams.html">Exams</a>
+        <a class="nav-link" href="practice.html">Practice</a>
+        <a class="nav-link" href="mock-tests.html">Mock Tests</a>
+        <a class="nav-link" href="pyq.html">Previous Papers</a>
+        <a class="nav-link" href="daily.html">Daily Practice</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="icon-btn theme-toggle" type="button" aria-label="Toggle theme"></button>
+      <div class="nav-auth" id="nav-auth"></div>
+      <button class="icon-btn hamburger" id="nav-burger" type="button" aria-label="Open menu" aria-expanded="false"></button>
+    </div>
+  </div>
+</header>
+<div class="mobile-nav" id="mobile-nav">
+  <a class="nav-link" href="exams.html">Exams</a>
+  <a class="nav-link" href="practice.html">Practice</a>
+  <a class="nav-link" href="mock-tests.html">Mock Tests</a>
+  <a class="nav-link" href="pyq.html">Previous Papers</a>
+  <a class="nav-link" href="daily.html">Daily Practice</a>
+  <div class="m-nav-auth"></div>
+</div>
+<main id="main">
+  <div class="container">
+    <div class="page-head">
+      <div class="crumbs"><a href="index.html">Home</a> / <span>Daily practice</span></div>
+      <div class="page-head-row">
+        <div>
+          <h1>Today's challenge</h1>
+          <p class="lead">Five questions drawn from across the entire bank - a different deterministic set every day. Answer all five to keep your streak alive.</p>
+        </div>
+        <div class="streak-pill" id="daily-streak">Loading…</div>
+      </div>
+      <p class="muted small" style="margin-top:10px" id="daily-date"></p>
+    </div>
+    <div id="daily-strip" style="margin-bottom:26px"></div>
+    <div id="daily-root">
+      <div class="skeleton" style="height:320px"></div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-grid">
+      <div>
+        <div class="footer-brand"><svg class="logo-mark" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A3AFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><path d="M18 46 L18 22 L32 36 L46 22 L46 46" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>maxelit</span></div>
+        <p class="footer-desc">Practice smarter for India's most competitive exams - SSC, Banking, Railway, UPSC, CUET, JEE and more. Free MCQ practice, timed mock tests and honest analytics.</p>
+      </div>
+      <div>
+        <h4 class="f-title">Platform</h4>
+        <ul class="f-links">
+          <li><a href="practice.html">Practice</a></li>
+          <li><a href="mock-tests.html">Mock tests</a></li>
+          <li><a href="pyq.html">Previous papers</a></li>
+          <li><a href="daily.html">Daily challenge</a></li>
+          <li><a href="dashboard.html">Dashboard</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="f-title">Exams</h4>
+        <ul class="f-links">
+          <li><a href="exam.html?exam=SSC%20CGL">SSC CGL</a></li>
+          <li><a href="exam.html?exam=IBPS%20PO">IBPS PO</a></li>
+          <li><a href="exam.html?exam=RRB%20NTPC">RRB NTPC</a></li>
+          <li><a href="exam.html?exam=UPSC%20CSE%20Prelims">UPSC CSE Prelims</a></li>
+          <li><a href="exams.html">All exams</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4 class="f-title">Account</h4>
+        <ul class="f-links">
+          <li><a href="login.html">Log in</a></li>
+          <li><a href="register.html">Create free account</a></li>
+          <li><a href="bookmarks.html">Bookmarks</a></li>
+          <li><a href="admin.html">Admin panel</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>&copy; <span class="footer-year">2026</span> Maxelit. An independent, original learning platform.</span>
+      <span>Built for aspirants, free forever</span>
+    </div>
+  </div>
+</footer>
+<div class="toast-root" id="toast-root" aria-live="polite"></div>
+<div id="modal-root"></div>
+<noscript><div class="noscript-note">Maxelit needs JavaScript enabled to load the question bank and interactive practice features.</div></noscript>
+  <script src="js/utils.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/engine.js" defer></script>
+  <script src="js/daily.js" defer></script>
+
+</body>
+</html>
