@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in - Maxelit</title>
+<meta name="description" content="Log in to Maxelit to save attempts, bookmarks and mock test results, and track your performance over time.">
+<link rel="canonical" href="https://alexzuried.github.io/maxelit/login.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Maxelit">
+<meta property="og:title" content="Log in - Maxelit">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/components.css">
+</head>
+<body data-page="login">
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="container nav-wrap">
+    <a class="brand" href="index.html"><svg class="logo-mark" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A3AFF"/><stop offset="1" stop-color="#8B5CF6"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#lg)"/><path d="M18 46 L18 22 L32 36 L46 22 L46 46" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>maxelit</span></a>
+    <nav class="main-nav" id="primary-nav" aria-label="Primary">
+        <a class="nav-link" href="exams.html">Exams</a>
+        <a class="nav-link" href="practice.html">Practice</a>
+        <a class="nav-link" href="mock-tests.html">Mock Tests</a>
+        <a class="nav-link" href="pyq.html">Previous Papers</a>
+        <a class="nav-link" href="daily.html">Daily Practice</a>
+    </nav>
+    <div class="nav-actions">
+      <button class="icon-btn theme-toggle" type="button" aria-label="Toggle theme"></button>
+      <div class="nav-auth" id="nav-auth"></div>
+      <button class="icon-btn hamburger" id="nav-burger" type="button" aria-label="Open menu" aria-expanded="false"></button>
+    </div>
+  </div>
+</header>
+<div class="mobile-nav" id="mobile-nav">
+  <a class="nav-link" href="exams.html">Exams</a>
+  <a class="nav-link" href="practice.html">Practice</a>
+  <a class="nav-link" href="mock-tests.html">Mock Tests</a>
+  <a class="nav-link" href="pyq.html">Previous Papers</a>
+  <a class="nav-link" href="daily.html">Daily Practice</a>
+  <div class="m-nav-auth"></div>
+</div>
+<main id="main">
+  <div class="auth-wrap">
+    <aside class="auth-side">
+      <h2>Welcome back, aspirant</h2>
+      <p>Pick up exactly where you left off - your attempts, bookmarks, streaks and mock test history are waiting.</p>
+      <ul class="auth-points">
+        <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg> Full performance history across every practice mode</li>
+        <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg> A personal revision list of bookmarked questions</li>
+        <li><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg> Weak-chapter detection that targets your real gaps</li>
+      </ul>
+    </aside>
+    <div class="auth-form-col">
+      <div class="auth-card">
+        <div class="panel">
+          <h1 style="font-size:1.5rem;margin-bottom:6px">Log in</h1>
+          <p class="muted small" style="margin-bottom:22px">Free forever. No spam, ever.</p>
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="login-email">Email</label>
+              <input class="input" id="login-email" type="email" autocomplete="email" placeholder="you@example.com" required>
+            </div>
+            <div class="field">
+              <label for="login-password">Password</label>
+              <div class="input-group">
+                <input class="input" id="login-password" type="password" autocomplete="current-password" placeholder="Your password" required>
+                <button class="icon-btn input-eye" type="button" aria-label="Show password"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+              </div>
+            </div>
+            <p class="error-text" id="auth-error" role="alert"></p>
+            <button class="btn btn--primary btn--block btn--lg" id="login-submit" type="submit">Log in</button>
+          </form>
+          <div class="demo-hint">Demo admin account: <code>admin@maxelit.com</code> / <code>Admin@123</code></div>
+        </div>
+        <p class="auth-alt">New to Maxelit? <a href="register.html">Create a free account</a></p>
+      </div>
+    </div>
+  </div>
+</main>
+<div class="toast-root" id="toast-root" aria-live="polite"></div>
+<div id="modal-root"></div>
+<noscript><div class="noscript-note">Maxelit needs JavaScript enabled to log in.</div></noscript>
+  <script src="js/utils.js" defer></script>
+  <script src="js/auth.js" defer></script>
+  <script src="js/data.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/auth-page.js" defer></script>
+</body>
+</html>
