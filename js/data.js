@@ -159,6 +159,7 @@
           answerInferred: ans.inferred,
           answerText,
           solutionText: q.solution && q.solution.text ? q.solution.text.join('\n') : '',
+          solutionImages: (q.solution && Array.isArray(q.solution.images)) ? q.solution.images : [],
           hasSolution: !!(q.solution && q.solution.text && q.solution.text.length),
           custom: !!custom,
           qid: q.id
