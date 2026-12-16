@@ -13,8 +13,11 @@
 'use strict';
 
 (function (global) {
-  var KATEX_CSS = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css';
-  var KATEX_JS = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js';
+  /* Self-hosted KaTeX 0.16.11 (P3-b): no CDN dependency for the rendering
+     path. Font binaries are fetched from the pinned CDN by the vendored CSS
+     until vendor/katex/fonts/ is committed - see PR notes. */
+  var KATEX_CSS = 'vendor/katex/katex.min.css';
+  var KATEX_JS = 'vendor/katex/katex.min.js';
 
   /* ---------- unicode -> TeX maps ---------- */
   var GREEK = {

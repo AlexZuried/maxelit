@@ -270,10 +270,113 @@
     if (loadedFiles.has(url)) return Promise.resolve();
     if (inflight.has(url)) return inflight.get(url);
     const prom = fetchJSON(url)
-      .then(data => { registerFile(url, data, custom); inflight.delete(url); })
-      .catch(err => { inflight.delete(url); console.warn('Maxelit: could not load', url, err); });
+      .then(data => {
+        registerFile(url, data, custom); inflight.delete(url);
+        failedFiles.delete(url);
+        renderFailureBanner();
+      })
+      .catch(err => {
+        inflight.delete(url);
+        console.warn('Maxelit: could not load', url, err);
+        /* P3-a: surface the failure - an empty practice set used to be silent */
+        failedFiles.set(url, custom);
+        renderFailureBanner();
+      });
     inflight.set(url, prom);
     return prom;
+  }
+
+  /* ---------- Load-failure banner (P3-a) ----------
+     fetchJSON already retries once with backoff; if a bank file still fails
+     the user sees a fixed banner with a Retry action instead of an
+     unexplained empty page. Self-contained: data.js loads before ui.js, so
+     this builds its own DOM and reuses the theme CSS variables. */
+  const failedFiles = new Map();   // url -> custom flag
+  let failureBanner = null;
+  let failureText = null;
+  let failureActions = null;
+
+  function buildFailureBanner() {
+    failureBanner = document.createElement('div');
+    failureBanner.id = 'mx-load-failure';
+    failureBanner.setAttribute('role', 'alert');
+    failureBanner.style.cssText =
+      'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;' +
+      'display:none;align-items:center;gap:14px;padding:12px 18px;border-radius:12px;' +
+      'background:var(--surface,#fff);color:var(--text,#1a1a2e);border:1px solid var(--danger,#d33);' +
+      'box-shadow:0 8px 30px rgba(0,0,0,.18);font:600 14px/1.4 system-ui,sans-serif;max-width:min(92vw,560px);';
+    failureText = document.createElement('span');
+    failureActions = document.createElement('span');
+    failureActions.style.cssText = 'display:flex;gap:8px;flex-shrink:0;';
+    failureBanner.appendChild(failureText);
+    failureBanner.appendChild(failureActions);
+    document.body.appendChild(failureBanner);
+  }
+
+  function bannerButton(label, primary, onClick) {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = 'cursor:pointer;padding:7px 14px;border-radius:8px;font:700 13px system-ui,sans-serif;' +
+      (primary
+        ? 'background:var(--accent,#4A3AFF);color:#fff;border:none;'
+        : 'background:var(--surface-2,#eee);color:var(--text,#1a1a2e);border:1px solid var(--border,#ddd);');
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  function renderFailureBanner() {
+    if (!failedFiles.size) {
+      if (failureBanner) failureBanner.style.display = 'none';
+      return;
+    }
+    if (!failureBanner) buildFailureBanner();
+    const n = failedFiles.size;
+    failureText.textContent = n === 1
+      ? 'A question bank failed to load. Some content may be missing.'
+      : n + ' question banks failed to load. Some content may be missing.';
+    failureActions.innerHTML = '';
+    failureActions.appendChild(bannerButton('Retry', true, retryFailedFiles));
+    failureActions.appendChild(bannerButton('Dismiss', false, () => {
+      failedFiles.clear();
+      renderFailureBanner();
+    }));
+    failureBanner.style.display = 'flex';
+  }
+
+  function retryFailedFiles() {
+    if (!failedFiles.size) return;
+    const pending = Array.from(failedFiles.entries());
+    failureText.textContent = 'Retrying ' + pending.length + ' bank' + (pending.length > 1 ? 's' : '') + '...';
+    failureActions.innerHTML = '';
+    failureBanner.style.display = 'flex';
+    let recovered = 0;
+    let remaining = pending.length;
+    pending.forEach(([url, custom]) => {
+      fetchBankFile(url, custom).then(() => {
+        if (!loadedFiles.has(url)) return; // failed again - failure banner is back up
+        recovered++;
+      }).finally(() => {
+        remaining--;
+        if (remaining !== 0) return;
+        if (failedFiles.size) {
+          /* some are still failing - renderFailureBanner already shows them */
+          renderFailureBanner();
+        } else if (recovered > 0 && failureBanner) {
+          failureText.textContent = 'Banks reloaded. Refresh the page to see them.';
+          failureActions.innerHTML = '';
+          failureActions.appendChild(bannerButton('Reload', true, () => location.reload()));
+          failureActions.appendChild(bannerButton('Dismiss', false, () => {
+            failedFiles.clear();
+            renderFailureBanner();
+          }));
+          failureBanner.style.display = 'flex';
+        }
+      });
+    });
+  }
+
+  if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('online', () => { if (failedFiles.size) retryFailedFiles(); });
   }
 
   /* ---------- Manifest metadata helpers ---------- */
@@ -604,6 +707,25 @@
     store.get(K_CUSTOM_TESTS, []).forEach(def => mockDefs.push(resolveMockDef(Object.assign({ custom: true }, def))));
   }
 
+  /* Storage versioning (P3-c): the manifest's schema version plus bank/paper
+     counts fingerprint the deployed bank. When it changes, derived localStorage
+     state (mock session data keyed by question uid) can reference questions
+     that no longer exist, so it is purged. User data (bookmarks, accounts,
+     custom questions) is never touched. */
+  function applyDataVersion(man) {
+    try {
+      let chunks = 0, questions = 0;
+      Object.values(man.years || {}).forEach(y => Object.values(y).forEach(ym => {
+        chunks++;
+        questions += ym.questions || 0;
+      }));
+      const version = (man.schema && man.schema.version) + ':' + chunks + ':' + questions;
+      const prev = store.get('mx_data_version', null);
+      if (prev !== null && prev !== version) store.purgeVolatile();
+      if (prev !== version) store.set('mx_data_version', version);
+    } catch (e) { /* storage unavailable - nothing to version */ }
+  }
+
   Bank.ready = (async function init() {
     const results = await Promise.allSettled([
       fetchJSON('data/exams.json'),
@@ -615,7 +737,10 @@
     if (examsRes.status === 'fulfilled') coreExamMeta = (examsRes.value.exams || []);
     else console.warn('Maxelit: could not load exams.json', examsRes.reason);
 
-    if (manifestRes.status === 'fulfilled') manifest = manifestRes.value;
+    if (manifestRes.status === 'fulfilled') {
+      manifest = manifestRes.value;
+      applyDataVersion(manifest);
+    }
     else console.warn('Maxelit: no bank manifest (data/banks/index.json) - lazy banks unavailable. Run scripts/split_bank.py to generate it.');
 
     EAGER_BANKS.forEach((f, i) => {
@@ -633,4 +758,5 @@
 
   window.MX = window.MX || {};
   window.MX.Bank = Bank;
+  Bank.retryFailedLoads = retryFailedFiles;   // P3-a: programmatic retry hook
 })();

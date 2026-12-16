@@ -119,6 +119,26 @@ const store = {
   }
 };
 
+/* Storage versioning (P3-c): derived, per-question data cached in localStorage
+   (mock session state, cached answer-recovery results) can go stale when the
+   bank is regenerated and question uids shift. data.js compares a bank
+   fingerprint against 'mx_data_version' and calls purgeVolatile() when it
+   changes. User data (mx_users, mx_session, mx_custom_*, mx_bookmarks,
+   mx_theme) is never touched. */
+const VOLATILE_KEY_PREFIX = 'mx_mockstate_';
+
+store.purgeVolatile = function purgeVolatile() {
+  try {
+    const stale = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.indexOf(VOLATILE_KEY_PREFIX) === 0) stale.push(k);
+    }
+    stale.forEach(k => store.remove(k));
+    return stale.length;
+  } catch (e) { return 0; }
+};
+
 /* --- Query params --- */
 function getParams() {
   return new URLSearchParams(window.location.search);
