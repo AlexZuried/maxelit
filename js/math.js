@@ -84,7 +84,7 @@
   }
   function isMathyChar(ch) {
     if (/[0-9A-Za-z]/.test(ch)) return true;
-    if ('+-*/=<>(){}^_|\'.,%'.indexOf(ch) >= 0) return true;
+    if ('+-*/=<>(){}^_\'.,%'.indexOf(ch) >= 0) return true;
     if (ch === ' ') return true;
     var c = ch.charCodeAt(0);
     if (c >= 0x0300 && c <= 0x036f) return true; // combining marks (overline etc.)
@@ -266,7 +266,7 @@
     // any backslash command qualifies: preNormalize produces \vec,
     // \overrightarrow, \hat which carry no ^,_,= so the legacy checks miss them
     if (/\\[a-zA-Z]+/.test(run)) return true;
-    return /\\frac|\\sqrt|\^|_|=|<|>|\u0370-\u03ff|[\u0370-\u03ff]|\u00d7|\u00f7|\u2264|\u2265|\u2260|\u2248|\u2192|\u2190|\u21d2|\u00b7|\u221e|\u2208|\u2229|\u222a|\u2220|\u00b0|\u221a|\u222b|\u2211|\u2032|\u2206|\u2261|\u00b1/.test(run);
+    return /\^|_|=|<|>|[\u0370-\u03ff]|\u00d7|\u00f7|\u2264|\u2265|\u2260|\u2248|\u2192|\u2190|\u21d2|\u00b7|\u221e|\u2208|\u2229|\u222a|\u2220|\u00b0|\u221a|\u222b|\u2211|\u2032|\u2206|\u2261|\u00b1/.test(run);
   }
 
   /* ---------- unicode sup/sub pre-normalization ---------- */
@@ -666,22 +666,55 @@
     return out;
   }
 
-  /** Plain-text view of bank text (session summaries, pickers, meta rows). */
+  /* Commands whose plain-text reading is a named symbol, not the empty
+     string. Without this a LaTeX-heavy answer like "\alpha\beta\gamma"
+     collapsed to "   " and a summary row showed nothing at all. */
+  var PLAIN_CMDS = {
+    alpha: '\u03b1', beta: '\u03b2', gamma: '\u03b3', delta: '\u03b4', theta: '\u03b8',
+    lambda: '\u03bb', mu: '\u03bc', nu: '\u03bd', pi: '\u03c0', rho: '\u03c1',
+    sigma: '\u03c3', tau: '\u03c4', phi: '\u03c6', chi: '\u03c7', psi: '\u03c8', omega: '\u03c9',
+    Delta: '\u0394', Omega: '\u03a9', Sigma: '\u03a3', Pi: '\u03a0', Theta: '\u0398', Lambda: '\u039b', Phi: '\u03a6', Gamma: '\u0393',
+    times: '\u00d7', cdot: '\u00b7', div: '\u00f7', pm: '\u00b1', mp: '\u2213',
+    le: '\u2264', leq: '\u2264', ge: '\u2265', geq: '\u2265', ne: '\u2260', neq: '\u2260',
+    approx: '\u2248', equiv: '\u2261', propto: '\u221d',
+    infty: '\u221e', to: '\u2192', rightarrow: '\u2192', Rightarrow: '\u21d2', leftarrow: '\u2190', mapsto: '\u21a6',
+    degree: '\u00b0', circ: '\u00b0', angle: '\u2220', perp: '\u22a5', parallel: '\u2225',
+    in: '\u2208', cap: '\u2229', cup: '\u222a', int: '\u222b', sum: '\u2211', prod: '\u220f',
+    hbar: '\u210f', ell: '\u2113', ldots: '\u2026', cdots: '\u22ef', dots: '\u2026', partial: '\u2202',
+    sin: 'sin', cos: 'cos', tan: 'tan', cot: 'cot', sec: 'sec', csc: 'csc',
+    log: 'log', ln: 'ln', lim: 'lim', exp: 'exp', max: 'max', min: 'min', mod: 'mod', gcd: 'gcd'
+  };
+
+  /** Plain-text view of bank text (session summaries, pickers, meta rows).
+   *  Unwraps commands innermost-first in a fixpoint loop so nesting resolves:
+   *  \frac{R}{\sqrt{LC}} -> (R)/(√(LC)) in two passes (a single pass failed on
+   *  the nested braces and left "{R}{{LC}}"). Output is HTML-escaped. */
   function renderPlain(raw) {
     var text = normalizeScripts(preNormalize(String(raw == null ? '' : raw)));
+    var prev;
+    do {
+      prev = text;
+      text = text
+        .replace(/\\overrightarrow\s*\{([^{}]*)\}/g, '$1\u2192')
+        .replace(/\\vec\s*\{([^{}]*)\}/g, '$1\u2192')
+        .replace(/\\hat\s*\{([^{}]*)\}/g, '$1\u02c6')
+        .replace(/\\(?:text|mathrm|mathbf)\s*\{([^{}]*)\}/g, '$1')
+        .replace(/\u221a\s*\{([^{}]*)\}/g, '\u221a($1)')
+        .replace(/\u221a\s*([A-Za-z0-9]+)/g, '\u221a($1)')
+        .replace(/\\sqrt\s*\{([^{}]*)\}/g, '\u221a($1)')
+        .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
+        .replace(/\^\{([^{}]*)\}/g, '^($1)')
+        .replace(/_\{([^{}]*)\}/g, '_($1)');
+    } while (text !== prev);
     text = text
-      .replace(/\\overrightarrow\s*\{([^{}]*)\}/g, '$1\u2192')
-      .replace(/\\vec\s*\{([^{}]*)\}/g, '$1\u2192')
-      .replace(/\\hat\s*\{([^{}]*)\}/g, '$1\u02c6')
-      .replace(/\u221a\s*\{([^{}]*)\}/g, '\u221a($1)')
-      .replace(/\u221a\s*([A-Za-z0-9]+)/g, '\u221a($1)')
-      .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
-      .replace(/\^\{([^{}]*)\}/g, '^($1)')
-      .replace(/_\{([^{}]*)\}/g, '_($1)')
       .replace(/\\begin\s*\{[^{}]*\}|\\end\s*\{[^{}]*\}/g, ' ')
       .replace(/\\\\/g, ' ')
-      .replace(/\\([a-zA-Z]+)\s*/g, '')
-      .replace(/\\/g, '');
+      .replace(/\\([a-zA-Z]+)\s*/g, function (m, name) {
+        var v = PLAIN_CMDS[name];
+        return v !== undefined ? v + ' ' : ' ';
+      })
+      .replace(/\\/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     return text;
   }
 
