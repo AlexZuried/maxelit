@@ -293,6 +293,28 @@
      by an alphanumeric/`(`/`\`/\u221e/\u2190/\u2192 argument. */
   function preNormalize(s) {
     s = s.replace(/[\u200b\u200c\u200d\ufeff]/g, '').replace(/\u00a0/g, ' ');
+    /* KaTeX has no metrics for the tall-delimiter font pieces (U+239B-23AA)
+       and the radical-bottom glyph (U+23B7): they render as blank boxes.
+       They are unambiguous math, so map to their ASCII twins - the existing
+       paren/bracket/sqrt machinery then handles them. */
+    s = s.replace(/[\u23b7\u239b-\u23aa]/g, function (ch) {
+      return { '\u23b7': '\u221a', '\u239b': '(', '\u239c': '|', '\u239d': '(',
+               '\u239e': ')', '\u239f': ')', '\u23a0': ')',
+               '\u23a1': '[', '\u23a2': '|', '\u23a3': '[',
+               '\u23a4': ']', '\u23a5': ']', '\u23a6': ']' }[ch] || ch;
+    });
+    /* Bullet (U+2022): 87 corpus hits. In scripts it is a radical dot
+       (C_{6}H_{5}^{•}) - always math -> \bullet. Otherwise it is a list
+       marker: raw bullet has no KaTeX metrics -> blank box, but ONLY when
+       the line gets typeset (it contains a LaTeX command). Prose bullets
+       render fine escaped, so map to \bullet on LaTeX lines only
+       (0 corpus hits inside \text{}). */
+    s = s.replace(/([_^])\{?\u2022\}?/g, '$1{\\bullet}');
+    if (s.indexOf('\u2022') >= 0) {
+      s = s.split('\n').map(function (line) {
+        return /\\[a-zA-Z]/.test(line) ? line.replace(/\u2022/g, '\\bullet ') : line;
+      }).join('\n');
+    }
     s = s.replace(/([A-Za-z\u0370-\u03ff])\u02c6/g, '\\hat{$1}');
     s = s.replace(/([A-Za-z\u0370-\u03ff]{2,})\u20d7/g, '\\overrightarrow{$1}');
     s = s.replace(/([A-Za-z\u0370-\u03ff])\u20d7/g, '\\vec{$1}');
