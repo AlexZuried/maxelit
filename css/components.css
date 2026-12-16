@@ -408,6 +408,9 @@
   .container { width: calc(100% - 32px); }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
+  /* the 2-col filter grid from the 1080px block is cramped on phones */
+  .filters .panel { grid-template-columns: 1fr; }
+  .filters .filter-group { margin-bottom: 10px; }
   .section { padding: 48px 0; }
   .hero { padding: 56px 0 48px; }
   .hero-stats { gap: 22px; }

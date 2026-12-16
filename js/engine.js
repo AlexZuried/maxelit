@@ -156,7 +156,7 @@
         '<span class="opt-state">' + icon('check', 18) + '</span></button>'
       ).join('') + '</div>' +
       '<div class="mt-16"><button class="btn btn--primary btn--sm" id="multi-check" type="button">Check answer</button>' +
-      '<span class="hint" style="display:inline-block;margin-left:10px">Select all correct options, then check.</span></div>';
+      '<span class="hint check-hint" style="display:inline-block;margin-left:10px">Select all correct options, then check.</span></div>';
 
       const btns = container.querySelectorAll('.opt');
       btns.forEach(b => b.addEventListener('click', () => {
@@ -171,7 +171,7 @@
         if (!q.hasAnswer) { this._selfAssess(q, picked); return; }
         this._grade(q, picked);
       });
-      if (res) { const mc = container.querySelector('#multi-check'); if (mc) { mc.disabled = true; mc.innerHTML = 'Checked'; } this._paintAnswered(q, res); }
+      if (res) { this._paintAnswered(q, res); }
     }
 
     _renderInteger(container, q, res) {
@@ -285,6 +285,8 @@
       if (intChk) { intChk.disabled = true; }
       const mcqChk = card.querySelector('#mcq-check');
       if (mcqChk) { mcqChk.disabled = true; mcqChk.innerHTML = 'Checked'; }
+      const multiChk = card.querySelector('#multi-check');
+      if (multiChk) { multiChk.disabled = true; multiChk.innerHTML = 'Checked'; }
       const hint = card.querySelector('.check-hint');
       if (hint) hint.textContent = '';
     }
@@ -403,7 +405,7 @@
           : '—';
         return '<div class="review-item">' + ic +
           '<span class="ri-text">Q' + (i + 1) + '. ' + (window.MX.Math ? MX.Math.renderPlain(q.text.replace(/\s+/g, ' ').slice(0, 90)) : escapeHTML(q.text.replace(/\s+/g, ' ').slice(0, 90))) + (q.text.length > 90 ? '…' : '') + '</span>' +
-          '<span class="ri-ans">Ans: ' + escapeHTML(ansTxt) + '</span></div>';
+          '<span class="ri-ans">Ans: ' + (window.MX.Math ? MX.Math.renderPlain(ansTxt) : escapeHTML(ansTxt)) + '</span></div>';
       }).join('');
 
       this.el.innerHTML =
