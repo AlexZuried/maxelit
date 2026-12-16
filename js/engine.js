@@ -152,7 +152,7 @@
       container.innerHTML = '<div class="options">' + q.options.map(o =>
         '<button class="opt" data-label="' + escapeHTML(o.label) + '" type="button" aria-pressed="false">' +
         '<span class="opt-label">' + escapeHTML(o.label) + '</span>' +
-        '<span class="opt-text">' + escapeHTML(o.text).replace(/\n/g, '<br>') + '</span>' +
+        '<span class="opt-text">' + MX.UI.mrender(o.text) + '</span>' +
         '<span class="opt-state">' + icon('check', 18) + '</span></button>'
       ).join('') + '</div>' +
       '<div class="mt-16"><button class="btn btn--primary btn--sm" id="multi-check" type="button">Check answer</button>' +
