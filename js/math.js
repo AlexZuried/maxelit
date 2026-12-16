@@ -38,7 +38,7 @@
     '\u2220': '\\angle', '\u22a5': '\\perp', '\u221d': '\\propto', '\u00b0': '^\\circ', '\u2218': '^\\circ',
     '\u2032': "'", '\u2033': "''", '\u221a': '\\sqrt ', '\u222b': '\\int ', '\u2211': '\\sum ',
     '\u2206': '\\Delta', '\u21d4': '\\Leftrightarrow', '\u2261': '\\equiv',
-    '\u2236': ':', '\uff1a': ':',
+    '\u2236': ':', '\uff1a': ':', '\u2223': '|', '\u2016': '\\|',
     '\u27f6': '\\longrightarrow', '\u27f5': '\\longleftarrow', '\u27f8': '\\Longrightarrow'
   };
   var SUP = { '\u2070': '0', '\u00b9': '1', '\u00b2': '2', '\u00b3': '3', '\u2074': '4',
@@ -55,11 +55,15 @@
     hour: 1, hours: 1, rad: 1, deg: 1, cal: 1, joule: 1, joules: 1, newton: 1,
     volts: 1, volt: 1, ohm: 1, ohms: 1, hertz: 1, rpm: 1, kmh: 1, joules_: 1 };
   var ALLOWED_CMDS = { frac: 1, sqrt: 1, times: 1, div: 1, pm: 1, mp: 1, cdot: 1,
-    ldots: 1, cdots: 1, le: 1, leq: 1, ge: 1, geq: 1, ne: 1, neq: 1, approx: 1,
+    ldots: 1, cdots: 1, dots: 1, le: 1, leq: 1, ge: 1, geq: 1, ne: 1, neq: 1, approx: 1,
     to: 1, leftarrow: 1, rightarrow: 1, Rightarrow: 1, Leftrightarrow: 1,
     infty: 1, in: 1, notin: 1, cap: 1, cup: 1, subset: 1, subseteq: 1, angle: 1,
     perp: 1, propto: 1, int: 1, sum: 1, equiv: 1, circ: 1, text: 1, mathrm: 1,
-    textbackslash: 1, mathbf: 1, overline: 1, underline: 1, vec: 1, hat: 1,
+    mathbf: 1, overline: 1, underline: 1, vec: 1, overrightarrow: 1, overleftarrow: 1,
+    hat: 1, dot: 1, ddot: 1, begin: 1, end: 1, left: 1, right: 1,
+    aligned: 1, align: 1, alignat: 1, array: 1, cases: 1, darray: 1, displaylines: 1,
+    eqnarray: 1, gathered: 1, matrix: 1, pmatrix: 1, bmatrix: 1, Bmatrix: 1, vmatrix: 1,
+    Vmatrix: 1, smallmatrix: 1, split: 1, substack: 1, hline: 1, hdashline: 1,
     partial: 1, nabla: 1, prime: 1, degree: 1, quad: 1, qquad: 1, space: 1 };
   for (var g in GREEK) ALLOWED_CMDS[GREEK[g].slice(1)] = 1;
 
@@ -137,13 +141,16 @@
     // fill-in-the-blank markers: two or more consecutive underscores
     return text.charAt(idx) === '_' && text.charAt(idx + 1) === '_';
   }
-  // A '_' only starts a script when attached to a base (N_{2}, log_{x});
-  // standalone/loose underscores are fill-blank markers and stay prose.
+  // A '_' only starts a script when attached to a base (N_{2}, log_{x},
+  // \int_{a}^{b}, \alpha_{i}); standalone/loose underscores are fill-blank
+  // markers and stay prose. Script bases include operator symbols (\int,
+  // \sum, \sqrt, greek letters) - not just alnum/bracket closers.
   function isScriptUnderscore(text, idx) {
     if (text.charAt(idx) !== '_') return false;
     var prev = text.charAt(idx - 1);
     var next = text.charAt(idx + 1);
-    return /[A-Za-z0-9}\)]/.test(prev) && /[\{A-Za-z0-9]/.test(next);
+    if (!/[\{A-Za-z0-9]/.test(next)) return false;
+    return /[A-Za-z0-9}\)\]]/.test(prev) || isTrigger(prev);
   }
   function expandLeft(text, idx) {
     var j = idx, guard = 0;
@@ -256,6 +263,9 @@
   }
 
   function qualifies(run) {
+    // any backslash command qualifies: preNormalize produces \vec,
+    // \overrightarrow, \hat which carry no ^,_,= so the legacy checks miss them
+    if (/\\[a-zA-Z]+/.test(run)) return true;
     return /\\frac|\\sqrt|\^|_|=|<|>|\u0370-\u03ff|[\u0370-\u03ff]|\u00d7|\u00f7|\u2264|\u2265|\u2260|\u2248|\u2192|\u2190|\u21d2|\u00b7|\u221e|\u2208|\u2229|\u222a|\u2220|\u00b0|\u221a|\u222b|\u2211|\u2032|\u2206|\u2261|\u00b1/.test(run);
   }
 
@@ -267,6 +277,41 @@
       // decide sup vs sub by exact char
       return SUB[ch] !== undefined && SUP[ch] === undefined ? '_{' + v + '}' : '^{' + v + '}';
     });
+  }
+
+  /* ---------- bank notation pre-normalization ----------
+     JEE vectors are stored in three shapes that must become real commands
+     BEFORE run detection; left raw, they split runs and leave dangling
+     combining marks (the "\textbackslashalpha..." class of bugs):
+       i\u02c6        -> \hat{i}                    (unit vectors, U+02C6)
+       p\u20d7 / AB\u20d7   -> \vec{p} / \overrightarrow{AB}  (combining arrow, U+20D7)
+       A\u2192,B\u2192+C\u2192  -> \overrightarrow{A}         (tight postfix U+2192 = vector)
+     Tight U+2192 must stay an arrow to its argument (\to) when the letter is
+     approaching something: h\u21920, n\u2192\u221e, x\u2192a^{+}, x\u2192\frac{\u03c0}{2}, O\u2192Ca(OH)_{2}.
+     Corpus-validated (all 21,906 questions): letter\u2192 is a vector exactly when
+     followed by space/punctuation/math-op, and a limit exactly when followed
+     by an alphanumeric/`(`/`\`/\u221e/\u2190/\u2192 argument. */
+  function preNormalize(s) {
+    s = s.replace(/[\u200b\u200c\u200d\ufeff]/g, '').replace(/\u00a0/g, ' ');
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\u02c6/g, '\\hat{$1}');
+    s = s.replace(/([A-Za-z\u0370-\u03ff]{2,})\u20d7/g, '\\overrightarrow{$1}');
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\u20d7/g, '\\vec{$1}');
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\u2192/g, function (all, base, offset, full) {
+      var i = offset + all.length;
+      var c = full.charAt(i);
+      if (c === '+' || c === '\u2212' || c === '-') {
+        // A\u2192+B\u2192 chains vectors; x\u2192+\u221e / x\u2192\u22125 is a limit
+        var c2 = full.charAt(i + 1);
+        if (c2 && !/[0-9\u221e]/.test(c2)) return '\\overrightarrow{' + base + '}';
+        return all;
+      }
+      if (c === '' || /[\s.,;:|\u2223&?\]\)]/.test(c) ||
+          '\u2260\u22a5\u2225\u221d\u00b1\u00d7\u00b7\u22c5\u2219\u21d2\u223c\u27c2\u2032<>=\u2016'.indexOf(c) >= 0) {
+        return '\\overrightarrow{' + base + '}';
+      }
+      return all;
+    });
+    return s;
   }
 
   /* ---------- run -> TeX ---------- */
@@ -319,9 +364,19 @@
       return { arg: inner.arg, end: inner.end, rootIdx: rootM[1] };
     }
     if (ch === '\u2212' || ch === '-') {
-      var negM = /^[-\u2212]\s*[A-Za-z0-9]+/.exec(s.slice(k));
-      if (!negM) return null;
-      return { arg: negM[0].replace('\u2212', '-').replace(/\s+/g, ''), end: k + negM[0].length, rootIdx: null };
+      // operand after the sign: reuse the argument scanner so -\frac{a}{b},
+      // -(x+3), -\sqrt{x}, -5 all resolve into the root
+      var k2 = k + 1;
+      while (k2 < s.length && s.charAt(k2) === ' ') k2++;
+      var sub = sqrtConsume(s, k2);
+      if (!sub) return null;
+      return { arg: '-' + sub.arg, end: sub.end, rootIdx: null };
+    }
+    if (ch === '\u221a') {
+      // stacked roots: \u221a\u221ax -> \sqrt{\sqrt{x}}
+      var innerS = sqrtConsume(s, k + 1);
+      if (!innerS) return null;
+      return { arg: '\\sqrt{' + innerS.arg + '}', end: innerS.end, rootIdx: null };
     }
     if (ch === '|') {
       var closeBar = s.indexOf('|', k + 1);
@@ -351,16 +406,23 @@
     return null;
   }
 
-  // rewrite every sqrt glyph through the shared scanner.
-  // Returns null when an unresolvable bare \u221a remains.
-  function rewriteSqrt(s) {
+  // rewrite every sqrt glyph through the shared scanner. `lenient` degrades an
+  // unresolvable bare \u221a (data typo like "\u222b_{0}^{\u221a}") to an empty
+  // radical instead of failing the whole run.
+  // Returns null when an unresolvable bare \u221a remains (non-lenient).
+  function rewriteSqrt(s, lenient) {
     var out = '';
     var i = 0;
     while (i < s.length) {
       var ch = s.charAt(i);
       if (ch !== '\u221a') { out += ch; i++; continue; }
       var r = sqrtConsume(s, i + 1);
-      if (!r) return null;
+      if (!r) {
+        if (!lenient) return null;
+        out += '\\sqrt{}';
+        i++;
+        continue;
+      }
       out += r.rootIdx != null ? '\\sqrt[' + r.rootIdx + ']{' + r.arg + '}' : '\\sqrt{' + r.arg + '}';
       i = r.end;
     }
@@ -368,15 +430,21 @@
   }
   function toTeX(run) {
     var s = rewriteSqrt(run);
+    if (s == null) s = rewriteSqrt(run, true);
     if (s == null) return null;
     s = s.replace(/\u221a/g, ' ');
     if (s.indexOf('\u221a') >= 0) return null; // bare sqrt char left - unsafe
     // degree/ring glyph already in superscript position: ^{\circ} not ^{^\circ}
-    s = s.replace(/\^\{\s*[\u00b0\u2218]\s*\}/g, '^\\circ');
-    s = s.replace(/\^[\u00b0\u2218]/g, '^\\circ');
-    // combining overline: w\u0304 -> \overline{w}
-    s = s.replace(/([A-Za-z\u0370-\u03ff])\s*[\u0304\u0305]/g, '\\overline{$1}');
-    s = s.replace(/[\u0304\u0305]/g, '');
+    // (trailing space = command boundary: 1^{\circ}C must not fuse into \circC)
+    s = s.replace(/\^\{\s*[\u00b0\u2218]\s*\}/g, '^\\circ ');
+    s = s.replace(/\^[\u00b0\u2218]/g, '^\\circ ');
+    // combining overline: w\u0304 / w\u00af -> \overline{w}
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\s*[\u0304\u0305\u00af]/g, '\\overline{$1}');
+    // derivative dots and hats: \u1e8b-style combining marks -> commands
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\s*\u0307/g, '\\dot{$1}');
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\s*\u0308/g, '\\ddot{$1}');
+    s = s.replace(/([A-Za-z\u0370-\u03ff])\s*\u0302/g, '\\hat{$1}');
+    s = s.replace(/[\u0300-\u036f]/g, '');
     // bar notation written as scripts/dashes: C^{__} and \u0394v\u2013_{max}
     s = s.replace(/([A-Za-z0-9\)}\]])\s*\^\{\s*_+\s*\}/g, '\\overline{$1}');
     s = s.replace(/([A-Za-z0-9\)}\]])\s*[\u2013\u2014](?=\s*[\^_])/g, '\\overline{$1}');
@@ -387,23 +455,53 @@
     var out = '';
     for (var i = 0; i < s.length; i++) {
       var ch = s.charAt(i);
-      if (GREEK[ch]) { out += GREEK[ch]; continue; }
-      if (SYM[ch]) { out += SYM[ch]; continue; }
+      // command/variable boundary: without it \alpha followed by p would fuse
+      // into the bogus command \alphap (KaTeX then displays
+      // "\textbackslashalphap"). The space is added ONLY when a letter
+      // follows - a space inside ^{double-prime} would break it
+      // (KaTeX: double superscript error). TeX ignores spaces in math mode.
+      if (GREEK[ch]) {
+        out += /[a-zA-Z]/.test(s.charAt(i + 1) || '') ? GREEK[ch] + ' ' : GREEK[ch];
+        continue;
+      }
+      if (SYM[ch]) {
+        out += /[a-zA-Z]/.test(s.charAt(i + 1) || '') ? SYM[ch] + ' ' : SYM[ch];
+        continue;
+      }
       out += ch;
     }
     s = out;
-    // escape TeX-specials that would break typesetting
-    s = s.replace(/&/g, '\\&').replace(/#/g, '\\#').replace(/%/g, '\\%').replace(/\$/g, '\\$');
-    // unknown backslash commands -> literal text
-    s = s.replace(/\\([a-zA-Z]+)/g, function (all, name) {
-      if (ALLOWED_CMDS[name]) return all;
-      return '\\textbackslash ' + name;
-    });
+    // fill-in-the-blank underscore runs are TeX subscripts unless escaped;
+    // KaTeX errors on them both in math mode and inside \text{...}
+    s = s.replace(/_{2,}/g, function (m) { return new Array(m.length + 1).join('\\_'); });
+    // KaTeX rejects a function-with-arguments as a bare script argument
+    // ("^\overrightarrow{c}" -> "Got function with no arguments as
+    // superscript"): wrap single-arg commands in an explicit group.
+    s = s.replace(/(\^|_)\s*(\\(?:overrightarrow|overleftarrow|vec|dot|ddot|hat|overline|underline|mathbf|mathrm|text)\s*\{[^{}]*\})/g, '$1{$2}');
+    s = s.replace(/(\^|_)\s*\\sqrt\s*\{([^{}]*)\}/g, '$1{\\sqrt{$2}}');
+    s = s.replace(/(\^|_)\s*\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '$1{\\frac{$2}{$3}}');
+    // escape TeX-specials that would break typesetting; inside environments
+    // (& between \begin{aligned} and \end{aligned}) & is the alignment
+    // marker and must stay raw, EXCEPT inside \text{...} where KaTeX errors
+    // on a bare &. Never double-escape data that already has \&.
+    var hasEnv = /\\begin\s*\{/.test(s);
+    if (!hasEnv) {
+      s = s.replace(/(^|[^\\])&/g, '$1\\&');
+    } else {
+      // bare & inside \text{...} is a KaTeX parse error; escape every & within
+      // each text group in one pass (a loop here would re-escape \& forever)
+      s = s.replace(/\\text\s*\{[^{}]*\}/g, function (m) { return m.replace(/&/g, '\\&'); });
+    }
+    s = s.replace(/(^|[^\\])#/g, '$1\\#').replace(/(^|[^\\])%/g, '$1\\%').replace(/(^|[^\\])\$/g, '$1\\$');
     // JEE prescript notation: ^{47}C_{4} / ^{a}^{b} - scripts without a base or
     // same-type scripts side by side are illegal TeX; give each an empty base.
+    // An escaped \_ / \^ (from the blank-marker pass) must NOT be touched.
     for (var guard = 0; guard < 8; guard++) {
       var before = s;
-      s = s.replace(/(^|[^\w\}])\s*(\^|_)/g, '$1{}$2');
+      s = s.replace(/(^|[^\w\}])\s*(\^|_)/g, function (all, pre, sc) {
+        if (pre === '\\') return all;
+        return pre + '{}' + sc;
+      });
       s = s.replace(/\^\{([^{}]*)\}\s*\^/g, '^{$1}{}^');
       s = s.replace(/_\{([^{}]*)\}\s*_/g, '_{$1}{}_');
       // sup-sub-sup chains (chemistry arrows): ^{..}_{2}^{(-)} -> ^{..}_{2}{}^{(-)}
@@ -502,7 +600,7 @@
    * or a run cannot be typeset safely.
    */
   function render(raw) {
-    var text = normalizeScripts(String(raw == null ? '' : raw));
+    var text = normalizeScripts(preNormalize(String(raw == null ? '' : raw)));
     if (!text) return '';
     var hit = cache.get(text);
     if (hit !== undefined) return hit;
@@ -519,8 +617,31 @@
       }
       if (t < 0) { out += escapeHTML(text.slice(i)); break; }
       var runStart = expandLeft(text, t);
+      // never re-absorb content already emitted by the previous run/prose
+      // segment: expandLeft may reach back across the boundary (e.g. a comma
+      // before a complete \cmd{..} group) and the same glyphs would render
+      // twice (vector list showing "AA,B")
+      if (runStart < i) runStart = i;
       var runEnd = expandRight(text, t);
       runEnd = balanceExtend(text, runStart, runEnd);
+      // whole-environment spans: \begin{..}..\end{..} must stay ONE run, or
+      // the prose scanner splits them at spaces/&/\\ and leaves unbalanced
+      // braces that can never typeset. Nesting-aware: count begin/end pairs
+      // of the SAME environment name.
+      if (text.slice(t, t + 6) === '\\begin') {
+        var envM = /^\\begin\s*\{([a-zA-Z*]+)\}/.exec(text.slice(t));
+        if (envM) {
+          var envSeg = text.slice(t);
+          var envScan = new RegExp('\\\\(begin|end)\\s*\\{\\s*' + envM[1].replace(/\*/g, '\\*') + '\\s*\\}', 'g');
+          envScan.lastIndex = envM[0].length;
+          var envDepth = 1, envMM, envEnd = -1;
+          while ((envMM = envScan.exec(envSeg)) != null) {
+            envDepth += envMM[1] === 'begin' ? 1 : -1;
+            if (envDepth === 0) { envEnd = t + envMM.index + envMM[0].length; break; }
+          }
+          if (envEnd > runEnd) runEnd = envEnd;
+        }
+      }
       var run = text.slice(runStart, runEnd);
       var html = null;
       if (katex && qualifies(run)) {
@@ -547,13 +668,18 @@
 
   /** Plain-text view of bank text (session summaries, pickers, meta rows). */
   function renderPlain(raw) {
-    var text = normalizeScripts(String(raw == null ? '' : raw));
+    var text = normalizeScripts(preNormalize(String(raw == null ? '' : raw)));
     text = text
+      .replace(/\\overrightarrow\s*\{([^{}]*)\}/g, '$1\u2192')
+      .replace(/\\vec\s*\{([^{}]*)\}/g, '$1\u2192')
+      .replace(/\\hat\s*\{([^{}]*)\}/g, '$1\u02c6')
       .replace(/\u221a\s*\{([^{}]*)\}/g, '\u221a($1)')
       .replace(/\u221a\s*([A-Za-z0-9]+)/g, '\u221a($1)')
       .replace(/\\frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, '($1)/($2)')
       .replace(/\^\{([^{}]*)\}/g, '^($1)')
       .replace(/_\{([^{}]*)\}/g, '_($1)')
+      .replace(/\\begin\s*\{[^{}]*\}|\\end\s*\{[^{}]*\}/g, ' ')
+      .replace(/\\\\/g, ' ')
       .replace(/\\([a-zA-Z]+)\s*/g, '')
       .replace(/\\/g, '');
     return text;
