@@ -5,5 +5,6 @@
   "description": "CI corpus render test for js/math.js over data/banks",
   "dependencies": {
     "katex": "0.16.11"
-  }
+  },
+  "license": "UNLICENSED"
 }
