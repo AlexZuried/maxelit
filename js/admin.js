@@ -1,7 +1,9 @@
 /* Maxelit - admin.js
    Admin panel: question management (schema v2), mock test builder,
    exam categories and user administration. Core data files are read-only;
-   admin edits live in localStorage and merge on top of the core bank. */
+   admin edits live in localStorage and merge on top of the core bank.
+   Adds a Database tab for the optional Turso question DB (status, write
+   token, publish custom questions). */
 'use strict';
 
 (function () {
@@ -48,8 +50,9 @@
       '<button class="tab" id="at-mocks" role="tab">Mock tests</button>' +
       '<button class="tab" id="at-exams" role="tab">Exam categories</button>' +
       '<button class="tab" id="at-users" role="tab">Users</button>' +
+      '<button class="tab" id="at-database" role="tab">Database</button>' +
       '</div><div id="admin-body"></div>';
-    const map = { 'at-questions': 'questions', 'at-mocks': 'mocks', 'at-exams': 'exams', 'at-users': 'users' };
+    const map = { 'at-questions': 'questions', 'at-mocks': 'mocks', 'at-exams': 'exams', 'at-users': 'users', 'at-database': 'database' };
     Object.keys(map).forEach(id => {
       $('#' + id).addEventListener('click', () => {
         state.tab = map[id];
@@ -65,6 +68,7 @@
     else if (state.tab === 'mocks') renderMocks();
     else if (state.tab === 'exams') renderExams();
     else if (state.tab === 'users') renderUsers();
+    else if (state.tab === 'database') renderDatabase();
   }
 
   function originChip(custom) {
@@ -521,7 +525,7 @@
       '<div class="field"><label for="ef-cat">Category</label><input class="input" id="ef-cat" value="' + escapeHTML(e.category || '') + '" placeholder="e.g. Government Recruitment"></div>' +
       '<div class="field"><label for="ef-tag">Tagline</label><input class="input" id="ef-tag" value="' + escapeHTML(e.tagline || '') + '" placeholder="One line shown on the card"></div>' +
       '<div class="field"><label for="ef-icon">Icon</label><select class="select" id="ef-icon">' + ICON_NAMES.map(n => '<option value="' + n + '"' + (e.icon === n ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
-      '<div class="field"><label for="ef-accent">Accent color</label><input class="input" id="ef-accent" type="color" value="' + (e.accent || '#4A3AFF') + '" style="height:42px;padding:4px"></div>' +
+      '<div class="field"><label for="ef-accent">Accent color</label><input class="input" id="ef-accent" type="color" value="' + (e.accent || '#0F5257') + '" style="height:42px;padding:4px"></div>' +
       '<div class="field"><label for="ef-mp">Marks (correct)</label><input class="input" id="ef-mp" type="number" step="0.25" value="' + (e.marks ? e.marks[0] : 1) + '"></div>' +
       '<div class="field"><label for="ef-mn">Marks (wrong)</label><input class="input" id="ef-mn" type="number" step="0.25" value="' + (e.marks ? e.marks[1] : 0) + '"></div>' +
       '</div>' +
@@ -599,6 +603,144 @@
           else toast('Could not delete this account.', 'error');
         });
     }));
+  }
+
+  /* ==================== Database tab (Turso) ==================== */
+  function dbStatusHTML() {
+    const t = window.MX.Turso;
+    const inf = t ? t.info() : { configured: false, enabled: false };
+    if (!t) {
+      return '<div class="demo-hint"><b>Turso client not loaded.</b> js/turso.js is missing from this page.</div>';
+    }
+    if (!inf.configured) {
+      return '<div class="demo-hint"><b>Database not configured.</b> Set <code>enabled: true</code>, <code>url</code> and a read-only ' +
+        '<code>readToken</code> in <code>js/turso-config.js</code>, then walk through <code>docs/TURSO.md</code>. ' +
+        'Until then the site serves questions from the static JSON shards.</div>';
+    }
+    return '<div class="skeleton" style="height:76px"></div>';
+  }
+
+  async function drawDbStatus() {
+    const box = $('#db-status');
+    if (!box) return;
+    const t = window.MX.Turso;
+    const inf = t.info();
+    if (!inf.configured) return; // static notice already rendered
+
+    let inner;
+    try {
+      const ping = await t.ping();
+      const stats = await t.stats();
+      inner =
+        '<div class="flex flex-wrap" style="gap:16px">' +
+        '<span class="badge badge--success">' + icon('check', 14) + ' Connected · ' + ping.latencyMs + ' ms</span>' +
+        (stats
+          ? '<span class="badge">' + stats.questions.toLocaleString() + ' questions</span>' +
+            '<span class="badge">' + stats.papers.toLocaleString() + ' papers</span>' +
+            '<span class="badge">' + stats.exams + ' exams</span>'
+          : '<span class="badge badge--accent">schema empty - run scripts/turso/upload.mjs</span>') +
+        (inf.hasWriteToken ? '<span class="badge badge--primary">write token active</span>' : '<span class="badge">read-only</span>') +
+        '</div>' +
+        '<p class="hint" style="margin:10px 0 0">' + escapeHTML(inf.url) + '</p>';
+    } catch (err) {
+      inner = '<div class="demo-hint"><b>Connection failed.</b> ' + escapeHTML(String(err.message || err)) +
+        ' - the site keeps serving the static shards until this works.</div>';
+    }
+    box.innerHTML = '<div class="panel--flat" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px">' + inner + '</div>';
+  }
+
+  function customBankCounts() {
+    const qs = (MX.Bank.customBankFile().questions) || {};
+    let papers = 0, questions = 0;
+    Object.keys(qs).forEach(ex => Object.keys(qs[ex]).forEach(yr => {
+      (qs[ex][yr] || []).forEach(p => { papers++; questions += Object.keys(p.subjects || {}).reduce((a, s) => a + (p.subjects[s] || []).length, 0); });
+    }));
+    return { papers, questions };
+  }
+
+  function renderDatabase() {
+    const body = $('#admin-body');
+    body.innerHTML =
+      '<div class="panel" style="max-width:760px">' +
+      '<h3 style="margin-bottom:4px">Turso question database</h3>' +
+      '<p class="muted small" style="margin-bottom:16px">Serve the question bank from a Turso (libSQL) database with automatic fallback to the static JSON shards. Full setup: <code>docs/TURSO.md</code>.</p>' +
+      '<div id="db-status">' + dbStatusHTML() + '</div>' +
+
+      '<h4 style="margin:24px 0 8px">Write access</h4>' +
+      '<p class="small muted" style="margin-bottom:10px">Publishing needs a <b>write token</b> (<code>turso db tokens create maxelit</code>). ' +
+      'It lives in sessionStorage for this tab session only and is never stored on disk or committed.</p>' +
+      '<div class="flex flex-wrap" style="gap:10px;margin-bottom:10px">' +
+      '<input class="input grow" id="db-token" type="password" placeholder="eyJhbGciOi... paste write token" autocomplete="off" style="min-width:260px">' +
+      '<button class="btn btn--ghost btn--sm" id="db-token-save">Save token</button>' +
+      '<button class="btn btn--ghost btn--sm" id="db-token-clear">Clear</button>' +
+      '</div>' +
+      '<div class="flex flex-wrap" style="gap:10px">' +
+      '<button class="btn btn--ghost" id="db-test-write">Test write access</button>' +
+      '<button class="btn btn--primary" id="db-publish">' + icon('layers', 16) + ' Publish custom questions (<span id="db-custom-count">0</span>)</button>' +
+      '</div>' +
+      '<p class="hint" style="margin-top:16px">' + icon('info', 14) + ' For the full corpus use the bulk importer: <code>node scripts/turso/upload.mjs</code> (reads the repo data files, needs TURSO_DATABASE_URL + a write token in the environment).</p>' +
+      '</div>';
+
+    const counts = customBankCounts();
+    $('#db-custom-count').textContent = counts.questions + ' Qs / ' + counts.papers + ' papers';
+    $('#db-token').value = window.MX.Turso.writeToken || '';
+
+    $('#db-token-save').addEventListener('click', () => {
+      const v = $('#db-token').value.trim();
+      if (!v) { toast('Paste a token first.', 'info'); return; }
+      window.MX.Turso.setWriteToken(v);
+      toast('Write token saved for this browser session.', 'success');
+      drawDbStatus();
+    });
+    $('#db-token-clear').addEventListener('click', () => {
+      window.MX.Turso.setWriteToken('');
+      $('#db-token').value = '';
+      toast('Write token cleared.', 'info');
+      drawDbStatus();
+    });
+    $('#db-test-write').addEventListener('click', async () => {
+      const btn = $('#db-test-write');
+      btn.disabled = true;
+      try {
+        await window.MX.Turso.execBatch([
+          { sql: 'CREATE TABLE IF NOT EXISTS mx_write_probe (ok INTEGER)' },
+          { sql: 'DROP TABLE IF EXISTS mx_write_probe' }
+        ], window.MX.Turso.writeToken, 10);
+        toast('Write access confirmed.', 'success');
+      } catch (err) {
+        toast('Write test failed: ' + String(err.message || err).slice(0, 120), 'error');
+      } finally {
+        btn.disabled = false;
+        drawDbStatus();
+      }
+    });
+    $('#db-publish').addEventListener('click', async () => {
+      const t = window.MX.Turso;
+      if (!t.info().hasWriteToken) { toast('Save a write token first.', 'info'); return; }
+      const counts2 = customBankCounts();
+      if (!counts2.papers) { toast('No custom questions to publish yet - add some in the Questions tab.', 'info'); return; }
+      const ok = await confirmModal('Publish to database?',
+        '<p>Upsert <b>' + counts2.questions + '</b> custom question(s) across <b>' + counts2.papers + '</b> paper(s) into Turso.</p>' +
+        '<p class="small muted">Existing rows with the same question id are overwritten (INSERT OR REPLACE). Everyone loading that exam/year will then get these from the DB.</p>',
+        'Publish');
+      if (!ok) return;
+      const btn = $('#db-publish');
+      btn.disabled = true;
+      const counter = $('#db-custom-count');
+      try {
+        const res = await t.publishCustomBank(MX.Bank.customBankFile(), (papers, questions) => {
+          counter.textContent = questions + ' Qs / ' + papers + ' papers';
+        });
+        toast('Published ' + res.questions + ' question(s) from ' + res.papers + ' paper(s).', 'success');
+      } catch (err) {
+        toast('Publish failed: ' + String(err.message || err).slice(0, 140), 'error');
+      } finally {
+        btn.disabled = false;
+        drawDbStatus();
+      }
+    });
+
+    drawDbStatus();
   }
 
   if (document.body.dataset.page === 'admin') document.addEventListener('DOMContentLoaded', init);
