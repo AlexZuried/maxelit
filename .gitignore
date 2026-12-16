@@ -9,6 +9,8 @@ Thumbs.db
 # Node
 node_modules/
 package-lock.json
+# ...except the corpus-test harness: CI installs from its lock
+!scripts/corpus-test/package-lock.json
 
 # Logs
 *.log
