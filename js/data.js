@@ -233,10 +233,24 @@
   }
 
   /* ---------- Fetch helpers ---------- */
+  /* One retry for transient failures (network blip, 5xx, 429). A plain 404 is
+     permanent - retrying it just doubles the latency before the same warning. */
   async function fetchJSON(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(url + ' -> HTTP ' + res.status);
-    return res.json();
+    const attempt = () => fetch(url).then(res => {
+      if (!res.ok) {
+        const err = new Error(url + ' -> HTTP ' + res.status);
+        err.permanent = res.status < 500 && res.status !== 429;
+        throw err;
+      }
+      return res.json();
+    });
+    try {
+      return await attempt();
+    } catch (err) {
+      if (err.permanent) throw err;
+      await new Promise(r => setTimeout(r, 350));
+      return attempt();
+    }
   }
 
   function registerFile(url, data, custom) {
