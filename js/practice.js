@@ -224,6 +224,7 @@
       populateChapterSelect(chapSel, examSel.value, subjSel.value, readCfg().year);
       if (params.get('chapter')) chapSel.value = params.get('chapter');
       if (params.get('difficulty')) $('#f-difficulty').value = params.get('difficulty');
+      if (params.get('count')) $('#f-count').value = params.get('count');
       if (currentLoad && currentLoad.promise) {
         currentLoad.promise.then(() => {
           // reapply subject preselect once the year data is in
