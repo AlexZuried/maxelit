@@ -30,20 +30,24 @@
 
   function saveUsers() { store.set(USERS_KEY, users); }
 
+  /* T1 (audit): the demo admin account used to be seeded into EVERY visitor's
+     browser while the login page printed its credentials - anyone could open
+     admin.html and use every admin capability, including pasting a production
+     DB token. The seed is now a hidden owner-only bootstrap: it runs only when
+     the owner opens login.html#bootstrap once on their own device. It is never
+     advertised anywhere in the UI. */
   function seedAdmin() {
-    if (!users.some(u => u.email === ADMIN_EMAIL)) {
-      // Seed lazily; password hashed on init since hash() is async.
-      return hash(ADMIN_PASSWORD).then(pwd => {
-        if (!users.some(u => u.email === ADMIN_EMAIL)) {
-          users.push({
-            id: 'u_admin', name: 'Maxelit Admin', email: ADMIN_EMAIL,
-            passwordHash: pwd, role: 'admin', createdAt: Date.now()
-          });
-          saveUsers();
-        }
-      });
-    }
-    return Promise.resolve();
+    if (location.hash !== '#bootstrap') return Promise.resolve();
+    if (users.some(u => u.role === 'admin')) return Promise.resolve();
+    return hash(ADMIN_PASSWORD).then(pwd => {
+      if (!users.some(u => u.role === 'admin')) {
+        users.push({
+          id: 'u_admin', name: 'Maxelit Admin', email: ADMIN_EMAIL,
+          passwordHash: pwd, role: 'admin', createdAt: Date.now()
+        });
+        saveUsers();
+      }
+    });
   }
 
   function validSession() {
@@ -151,14 +155,80 @@
       store.set(k, list);
     },
 
+    /* Anonymous daily streak (F5): guests never wrote attempts, so the daily
+       page showed a permanent "0-day streak" that read like a bug. Guests now
+       keep a local streak for daily-mode answers. */
+    recordLocalDaily() {
+      const days = store.get('mx_daily_local', []);
+      const today = dateKeyOf(Date.now());
+      if (!days.includes(today)) { days.push(today); store.set('mx_daily_local', days.slice(-400)); }
+    },
+
+    /* Set of day keys with a daily-mode attempt (or local daily sets for guests). */
+    dailyDays() {
+      if (validSession()) {
+        return new Set(this.getAttempts().filter(a => a.mode === 'daily').map(a => dateKeyOf(a.ts)));
+      }
+      return new Set(store.get('mx_daily_local', []));
+    },
+
     /* Daily streak: consecutive days (ending today/yesterday) with a daily-mode attempt */
     dailyStreak() {
-      const days = new Set(this.getAttempts().filter(a => a.mode === 'daily').map(a => dateKeyOf(a.ts)));
+      const days = this.dailyDays();
       let streak = 0;
       const d = new Date();
       if (!days.has(dateKeyOf(d.getTime()))) d.setDate(d.getDate() - 1); // allow today not done yet
       while (days.has(dateKeyOf(d.getTime()))) { streak++; d.setDate(d.getDate() - 1); }
       return streak;
+    },
+
+    /* Progress export/import (T3/F-3): localStorage is the only store, so
+       users get an explicit way out before clearing browser data or moving
+       to another device. Pairs with the honest "saved on this device" copy. */
+    exportAll() {
+      const u = validSession();
+      return {
+        app: 'maxelit-progress', v: 1, exportedAt: new Date().toISOString(),
+        user: u ? { name: u.name, email: u.email, createdAt: u.createdAt } : null,
+        attempts: this.getAttempts(),
+        results: this.getResults(),
+        bookmarks: this.getBookmarks()
+      };
+    },
+
+    importAll(data) {
+      if (!data || data.app !== 'maxelit-progress' || data.v !== 1) {
+        throw new Error('This is not a Maxelit progress file.');
+      }
+      const kA = userKey('attempts'), kR = userKey('results'), kB = userKey('bookmarks');
+      if (!kA) throw new Error('Log in first, then import your progress file.');
+      let added = 0;
+      const attempts = Array.isArray(data.attempts) ? data.attempts.filter(a => a && a.uid) : [];
+      const oldA = store.get(kA, []);
+      const seenA = new Set(oldA.map(a => a.uid + '@' + a.ts + '@' + a.mode));
+      attempts.forEach(a => {
+        const key = a.uid + '@' + a.ts + '@' + a.mode;
+        if (!seenA.has(key)) { oldA.push(a); seenA.add(key); added++; }
+      });
+      if (oldA.length > 5000) oldA.splice(0, oldA.length - 5000);
+      store.set(kA, oldA);
+      const results = Array.isArray(data.results) ? data.results.filter(r => r && r.testId != null) : [];
+      const oldR = store.get(kR, []);
+      const seenR = new Set(oldR.map(r => r.testId + '@' + r.ts));
+      results.forEach(r => {
+        const key = r.testId + '@' + r.ts;
+        if (!seenR.has(key)) { oldR.push(r); seenR.add(key); added++; }
+      });
+      store.set(kR, oldR);
+      const bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks.filter(b => typeof b === 'string') : [];
+      if (bookmarks.length) {
+        const oldB = store.get(kB, []);
+        const seenB = new Set(oldB);
+        bookmarks.forEach(b => { if (!seenB.has(b)) { oldB.push(b); seenB.add(b); added++; } });
+        store.set(kB, oldB);
+      }
+      notify();
+      return added;
     }
   };
 
