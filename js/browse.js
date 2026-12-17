@@ -14,7 +14,7 @@
   function examCardHTML(e, counts) {
     const n = counts.byExam[e.name] || 0;
     const subjects = e.subjects && e.subjects.length ? e.subjects : MX.Bank.subjects(e.name);
-    return '<article class="exam-card reveal" style="--exam-accent:' + (e.accent || '#4A3AFF') + '">' +
+    return '<article class="exam-card reveal" style="--exam-accent:' + (e.accent || '#0F5257') + '">' +
       '<div class="flex between"><div class="exam-ic">' + icon(e.icon || 'book', 22) + '</div>' +
       (n ? '<span class="badge">' + n.toLocaleString() + ' questions</span>' : '<span class="coming-soon">Coming soon</span>') + '</div>' +
       '<div><h3>' + escapeHTML(e.name) + '</h3><p class="exam-full">' + escapeHTML(e.full_name || '') + '</p></div>' +
@@ -92,7 +92,7 @@
           n = MX.Bank.filter({ exam: meta.name, subject: s }).length;
         }
         return '<a class="feature-card reveal in-view" href="' + practiceBase + '&subject=' + encodeURIComponent(s) + '" style="text-decoration:none">' +
-          '<div class="feature-ic" style="--exam-accent:' + (meta.accent || '#4A3AFF') + '">' + icon('book', 20) + '</div>' +
+          '<div class="feature-ic" style="--exam-accent:' + (meta.accent || '#0F5257') + '">' + icon('book', 20) + '</div>' +
           '<h3>' + escapeHTML(s) + '</h3><p>' + (n ? n.toLocaleString() + ' question' + (n === 1 ? '' : 's') + ' available' : 'Questions coming soon') + '</p></a>';
       }).join('');
 
@@ -153,7 +153,7 @@
         (total ? '<a class="btn btn--primary" href="' + practiceBase + (latestYear ? '&year=' + latestYear : '') + '">' + icon('play', 15) + ' Practice now</a>' : '') +
         '<a class="btn btn--ghost" href="pyq.html?exam=' + encodeURIComponent(meta.name) + '">Previous papers</a></div></div>' +
         '<div class="flex mt-24" style="gap:10px;flex-wrap:wrap">' +
-        '<span class="badge badge--exam" style="--exam-accent:' + (meta.accent || '#4A3AFF') + '">' + escapeHTML(meta.category || 'Exam') + '</span>' +
+        '<span class="badge badge--exam" style="--exam-accent:' + (meta.accent || '#0F5257') + '">' + escapeHTML(meta.category || 'Exam') + '</span>' +
         '<span class="badge">' + total.toLocaleString() + ' questions</span>' +
         (years.length ? '<span class="badge">' + years[years.length - 1] + ' - ' + years[0] + '</span>' : '') +
         (papers.length ? '<span class="badge">' + papers.length + ' papers</span>' : '') +

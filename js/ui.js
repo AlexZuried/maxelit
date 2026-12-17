@@ -50,7 +50,7 @@
     list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="0.7"/><circle cx="4" cy="12" r="0.7"/><circle cx="4" cy="18" r="0.7"/>',
     fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
     helpCircle: '<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.6"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
   };
   const FILLED = new Set(['star', 'bookmark', 'play']);
 
@@ -239,7 +239,7 @@
       const m = MX.Bank.exams.find(e => e.name === examName);
       if (m && m.accent) return m.accent;
     }
-    const palette = ['#4A3AFF', '#F59E0B', '#0EA5E9', '#10B981', '#8B5CF6', '#EC4899', '#F43F5E'];
+    const palette = ['#0F5257', '#904D00', '#0E7490', '#15803D', '#B45309', '#003A3E', '#52606D'];
     let h = 0;
     for (let i = 0; i < examName.length; i++) h = (h * 31 + examName.charCodeAt(i)) >>> 0;
     return palette[h % palette.length];
@@ -261,8 +261,8 @@
     let t = String(q.paperTitle || '');
     if (q.exam) t = t.replace(q.exam, ' ');
     if (q.year) t = t.replace(new RegExp('(\\b' + q.year + '\\b)'), ' ');
-    t = t.replace(/\s+/g, ' ').trim().replace(/^[-–·\s]+/, '');
-    return t ? q.year + ' · ' + (t.length > 40 ? t.slice(0, 40) + '…' : t) : String(q.year || '');
+    t = t.replace(/\s+/g, ' ').trim().replace(/^[-\u2013\u00b7\s]+/, '');
+    return t ? q.year + ' \u00b7 ' + (t.length > 40 ? t.slice(0, 40) + '\u2026' : t) : String(q.year || '');
   }
 
   function questionHeadHTML(q, opts) {
@@ -318,7 +318,7 @@
     if (q.correctLabels.length) return q.correctLabels.join(', ');
     const nums = (q.answerText || '').match(/-?\d+(?:\.\d+)?/g);
     if (nums && nums.length) return nums.join(' or ');
-    return q.answerText || '—';
+    return q.answerText || '\u2014';
   }
 
   /* Math-aware rendering with graceful fallback when js/math.js is absent. */
