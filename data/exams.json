@@ -13,7 +13,7 @@
       "description": "The Staff Selection Commission recruits graduates into Group B and C posts across central ministries and departments. Practice Tier-1 style MCQs with negative marking.",
       "subjects": ["General Intelligence and Reasoning", "General Awareness", "Quantitative Aptitude", "English Comprehension"],
       "icon": "briefcase",
-      "accent": "#F59E0B",
+      "accent": "#904D00",
       "marks": [2, -0.5]
     },
     {
@@ -25,7 +25,7 @@
       "description": "The Institute of Banking Personnel Selection conducts the PO exam for public sector banks. Practice prelims-pattern MCQs with speed-focused timed sets.",
       "subjects": ["Reasoning Ability", "Quantitative Aptitude", "English Language", "Banking Awareness"],
       "icon": "bank",
-      "accent": "#0EA5E9",
+      "accent": "#0E7490",
       "marks": [1, -0.25]
     },
     {
@@ -37,7 +37,7 @@
       "description": "Railway Recruitment Boards hire for non-technical popular categories across Indian Railways. Practice CBT-1 pattern questions with one-third negative marking.",
       "subjects": ["Mathematics", "General Intelligence and Reasoning", "General Awareness", "General Science"],
       "icon": "train",
-      "accent": "#10B981",
+      "accent": "#15803D",
       "marks": [1, -0.33]
     },
     {
@@ -49,7 +49,7 @@
       "description": "The Civil Services Preliminary General Studies Paper-1 tests conceptual clarity across polity, history, geography, economy and environment. Practice UPSC-level MCQs with 0.66 negative marking.",
       "subjects": ["Polity and Governance", "History", "Geography", "Economy", "Environment and Ecology"],
       "icon": "landmark",
-      "accent": "#8B5CF6",
+      "accent": "#0F5257",
       "marks": [2, -0.66]
     },
     {
@@ -61,7 +61,7 @@
       "description": "CUET (UG) is the common entrance test for undergraduate admissions in central and participating universities. Practice language and General Test questions in the +5/-1 pattern.",
       "subjects": ["English", "General Test"],
       "icon": "book",
-      "accent": "#EC4899",
+      "accent": "#B45309",
       "marks": [5, -1]
     },
     {
@@ -73,7 +73,7 @@
       "description": "JEE Main is the national engineering entrance examination for NITs, IIITs and other institutions. Practice chapter-wise MCQs in the exact +4/-1 marking scheme.",
       "subjects": ["Physics", "Chemistry", "Mathematics"],
       "icon": "atom",
-      "accent": "#4A3AFF",
+      "accent": "#003A3E",
       "marks": [4, -1]
     },
     {
@@ -85,7 +85,7 @@
       "description": "JEE Advanced is the entrance examination for the IITs. Expect tougher, multi-concept questions including multiple-correct options. Build depth with focused practice.",
       "subjects": ["Physics", "Chemistry", "Mathematics"],
       "icon": "flask",
-      "accent": "#F43F5E",
+      "accent": "#155E63",
       "marks": [3, -1]
     }
   ]

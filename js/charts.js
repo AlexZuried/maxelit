@@ -99,7 +99,7 @@
     const px = i => padL + i * xStep;
     const py = v => padT + ih - (v / niceMax) * ih;
 
-    const color = opts.color || cssVar('--primary', '#4A3AFF');
+    const color = opts.color || cssVar('--primary', '#0F5257');
     if (points.length > 1) {
       // area fill
       const grad = ctx.createLinearGradient(0, padT, 0, padT + ih);
