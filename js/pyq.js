@@ -64,7 +64,7 @@
       '<span class="badge badge--exam" style="--exam-accent:' + MX.UI.examAccent(p.exam) + '">' + escapeHTML(p.exam) + '</span>' +
       '<span class="badge">' + paperCount(p) + ' questions</span>' +
       (langs ? '<span class="badge">' + escapeHTML(langs) + '</span>' : '') +
-      (subjects.length ? '<span class="badge">' + escapeHTML(subjects.join(' · ')) + '</span>' : '') +
+      (subjects.length ? '<span class="badge">' + escapeHTML(subjects.join(' \u00b7 ')) + '</span>' : '') +
       '</div></div>' +
       '<div class="paper-actions">' +
       '<a class="btn btn--soft btn--sm" href="practice.html?paper=' + encodeURIComponent(p.id) + '">' + icon('play', 14) + ' Practice</a>' +
@@ -80,7 +80,7 @@
 
     if (state.deepUid) {
       // F-9: per-question deep link (pyq.html?q=uid) - shareable card view
-      main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading question…</div>';
+      main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading question\u2026</div>';
       const dq = await MX.Bank.getAsync(state.deepUid);
       if (!dq) {
         main.innerHTML = emptyState('search', 'Question not found',
@@ -103,7 +103,7 @@
       paper = MX.Bank.paperById(state.paperId);
       if (!paper) { state.paperId = null; papersView(); return; }
       if (paper.metaOnly) {
-        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading paper…</div>';
+        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading paper\u2026</div>';
         paper = await MX.Bank.loadPaper(state.paperId);
         if (!paper) { main.innerHTML = emptyState('fileText', 'Could not load this paper', 'The bank chunk file is missing. Ask the repository admin to run the split-bank workflow (see README).'); return; }
       }
@@ -111,7 +111,7 @@
     } else {
       // question search across the selected scope
       if (state.exam && MX.Bank.isManifestExam(state.exam)) {
-        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading ' + escapeHTML(state.exam) + (state.year ? ' ' + state.year : '') + ' questions…</div>';
+        main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading ' + escapeHTML(state.exam) + (state.year ? ' ' + state.year : '') + ' questions\u2026</div>';
         if (state.year) {
           await MX.Bank.loadYear(state.exam, state.year);
         } else {
@@ -124,7 +124,7 @@
       const totalBank = MX.Bank.counts().total;
       const loaded = MX.Bank.all().length;
       scopeNote = (!state.exam && totalBank > loaded)
-        ? 'Searching ' + loaded.toLocaleString() + ' of ' + totalBank.toLocaleString() + ' questions - pick an exam (and year) to include the full JEE archive.'
+        ? 'Searching ' + loaded.toLocaleString() + ' of ' + totalBank.toLocaleString() + ' questions - pick an exam (and year) to include the full archive.'
         : '';
     }
 
@@ -157,7 +157,7 @@
           '<button class="page-btn" id="pg-prev"' + (state.page <= 1 ? ' disabled' : '') + ' aria-label="Previous page">&larr;</button>' +
           pageButtons(state.page, totalPages) +
           '<button class="page-btn" id="pg-next"' + (state.page >= totalPages ? ' disabled' : '') + ' aria-label="Next page">&rarr;</button></div>' +
-          '<div class="page-info center">Page ' + state.page + ' of ' + totalPages + ' · ' + list.length + ' questions</div>';
+          '<div class="page-info center">Page ' + state.page + ' of ' + totalPages + ' \u00b7 ' + list.length + ' questions</div>';
       }
     }
     main.innerHTML = html;
