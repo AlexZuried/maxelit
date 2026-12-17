@@ -1,0 +1,25 @@
+# Cloudflare Pages - Maxelit web frontend (static; no build step).
+#
+# Deploy, either way:
+#   * Dashboard: Workers & Pages -> Create application -> Pages -> Connect to
+#     Git -> pick this repo. Cloudflare reads this file and configures the
+#     project automatically (output dir ".", no build command).
+#   * CLI: npx wrangler pages deploy . --project-name maxelit
+#
+# Read BEFORE flipping the switch (docs/DEPLOYMENT.md has the full checklist):
+#   * 25 MiB per-file cap: jee_questions.json (~64 MiB) must move to the
+#     orphan `data-source` branch first. The runtime bank (data/banks/*.json
+#     shards) is well under the cap and is what the site actually loads.
+#   * 20,000 files cap: fine today.
+#   * _headers is honored by Pages and sets cache lifetimes for the static
+#     shards, code and vendored assets.
+#
+# Frontend only, by design: question content streams from the static shards
+# (and later Turso), while user-facing APIs live on the Telegram-serverless
+# bot backend and a small web backend sharing the same endpoint contract -
+# see docs/TELEGRAM-SERVERLESS.md. No [vars] here: the frontend carries no
+# server-side secrets.
+
+name = "maxelit"
+compatibility_date = "2026-12-01"
+pages_build_output_dir = "."

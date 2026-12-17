@@ -1,0 +1,89 @@
+# Deploying Maxelit
+
+Two surfaces are planned: **Cloudflare Pages** for the web frontend (this
+repo, static) and **Telegram serverless** for the bot/Mini App backend
+(see `docs/TELEGRAM-SERVERLESS.md`). This doc covers the web side and the
+repo housekeeping that unblocks it.
+
+## 1. Cloudflare Pages (frontend only)
+
+`wrangler.toml` at the repo root pre-configures the project:
+
+- name `maxelit`, output dir `.`, no build step
+- `_headers` (also at the root) sets cache lifetimes: bank shards 1 day +
+  stale-while-revalidate, js/css 4 h, vendored libs 7 d. GitHub Pages ignores
+  `_headers`, so it is safe to keep in the same branch that serves both.
+
+Deploy options:
+
+- **Dashboard:** Workers & Pages → Create → Pages → Connect to Git → pick
+  `maxelit`. Cloudflare reads `wrangler.toml` and configures itself; preview
+  builds arrive for every PR.
+- **CLI:** `npx wrangler pages deploy . --project-name maxelit`
+
+### Hard limits — read before the first deploy
+
+| Limit | Value | Impact |
+| --- | --- | --- |
+| Max file size | 25 MiB | `jee_questions.json` (~64 MiB) **will fail the upload**. Move it to the orphan `data-source` branch (§2) first. The runtime bank `data/banks/*.json` shards are far under the cap |
+| Max files | 20,000 | Fine (~700 files once the source dumps move off main) |
+
+## 2. Housekeeping: source dumps off `main`
+
+`main` should ship only what the browser needs. Two big source files were the
+original corpus inputs; the runtime reads the generated shards instead.
+
+- **`jee_questions.json` (~64 MiB)** — canonical copy belongs on the orphan
+  `data-source` branch. `generate-banks.yml` already fetches it from there
+  when it is absent from the checkout, so this migration is safe now:
+
+  ```bash
+  git checkout --orphan data-source
+  git rm -rf . && git checkout data-source -- jee_questions.json   # or add your fresh dump
+  git add jee_questions.json && git commit -m "source: JEE question corpus"
+  git push origin data-source
+  git checkout main
+  git rm jee_questions.json && git commit -m "chore: move jee_questions.json to data-source"
+  git push origin main
+  ```
+
+  After this, one clone drops ~64 MiB and the Pages upload passes the 25 MiB
+  cap. Bank regeneration is unchanged: push a new dump to `data-source`,
+  run *Generate question bank chunks*.
+
+- **`NEET_questions.json` (~20 MiB)** — removed from `main` (unreferenced by
+  any code, workflow or page; NEET has no bank shards). If NEET support is
+  ever built, shard it into `data/banks/neet/` the way JEE is handled and
+  serve it the same way. The file remains recoverable from git history.
+
+## 3. Status checks to require (branch protection)
+
+Once set, protect `main` and require these checks (both exist in `ci.yml`):
+
+- `corpus-render` — renders the whole bank through `js/math.js`, fails on
+  KaTeX parse errors and renderer fallbacks
+- `bank-integrity` — validates `data/banks/index.json` against the shard
+  files so a stale manifest cannot deploy
+
+## 4. Turso (questions + later user data)
+
+Current state: optional read-side source with static-shard fallback
+(`docs/TURSO.md`). Bulk import is zero-dependency:
+
+```bash
+export TURSO_DATABASE_URL=$(turso db show maxelit --http-url)
+export TURSO_AUTH_TOKEN=<token>
+node scripts/turso/upload.mjs --schema-only   # tables + indexes
+node scripts/turso/upload.mjs                 # full corpus upsert (idempotent)
+```
+
+When the Telegram/web backends land (see `docs/TELEGRAM-SERVERLESS.md`), the
+same database gains the user tables; keep one read-only token in the browser
+config and write tokens server-side only.
+
+## 5. Fonts (already done)
+
+Webfonts are self-hosted under `vendor/fonts/` (three latin-subset variable
+woff2 files, ~78 KB total) — zero requests to fonts.googleapis.com. The
+`.github/workflows/vendor-fonts.yml` workflow re-vendors them whenever the
+font scripts change. KaTeX fonts were already vendored (`vendor/katex/`).
