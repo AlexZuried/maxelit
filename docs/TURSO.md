@@ -27,7 +27,7 @@ turso db tokens create maxelit --read-only # READ token - safe to ship in the br
 node scripts/turso/upload.mjs --dry-run          # preview counts (no credentials needed)
 export TURSO_DATABASE_URL=https://maxelit-<org>.turso.io
 export TURSO_AUTH_TOKEN=<write token>
-node scripts/turso/upload.mjs                    # upserts all 21,906 questions
+node scripts/turso/upload.mjs                    # upserts the whole corpus (286 papers / 21,996 questions)
 ```
 
 Useful flags: `--exam "JEE Main" --year 2025` (partial upload), `--wipe`
@@ -36,6 +36,13 @@ Useful flags: `--exam "JEE Main" --year 2025` (partial upload), `--wipe`
 The importer reads the same files the site ships (`data/banks/**.json`,
 `data/general-*.json`), so whatever is on the deployed branch is what lands in
 the DB. It is idempotent - re-run it any time the corpus is regenerated.
+
+**CI gate.** The corpus CI workflow (`scripts/corpus-test/test.js`) dry-runs
+the importer on every push and fails if it would not collect exactly the
+papers/questions present in `data/banks` + `data/general-*.json` - so a broken
+importer or a data/manifest mismatch is caught before anything reaches the DB.
+The same harness also syntax-checks every script and unit-tests the client
+against a mocked `/v2/pipeline`.
 
 Schema (created automatically):
 
