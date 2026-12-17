@@ -5,7 +5,7 @@
 'use strict';
 
 (function () {
-  const { $, $$, escapeHTML, fmtClock, pct } = MX;
+  const { $, $$, escapeHTML, fmtClock, pct, store } = MX;
   const { icon, toast, questionHeadHTML, explanationHTML, bookmarkBtn } = MX.UI;
 
   const TYPE_LABEL = { mcq: 'MCQ', mcqm: 'Multi-correct', integer: 'Numerical', subjective: 'Subjective', 'fill-blanks': 'Fill blanks', 't/f': 'True or False' };
@@ -18,6 +18,7 @@
      * @param {string} cfg.title
      * @param {string} cfg.subtitle
      * @param {bool}   cfg.record     record attempts to the logged-in user (default true)
+     * @param {string} [cfg.sessionId] when set, the session survives a refresh (F1)
      */
     constructor(cfg) {
       this.questions = cfg.questions || [];
@@ -25,6 +26,9 @@
       this.title = cfg.title || 'Practice session';
       this.subtitle = cfg.subtitle || '';
       this.record = cfg.record !== false;
+      // F1: when set, the session survives a refresh (practice/daily/bookmarks/paper)
+      this.sessionId = cfg.sessionId || null;
+      this._unloadHandler = null;
       this.idx = 0;
       this.startedAt = Date.now();
       this.results = new Map(); // uid -> {status:'correct'|'wrong'|'skipped', picked:[]}
@@ -35,16 +39,69 @@
     mount(container) {
       this.el = container;
       container.classList.add('session');
+      // F1: restore a saved session before the first paint so scorebar, dots
+      // and answered states come back exactly as the student left them
+      this._restoreSession();
       this._render();
       this._startClock();
       this._bindKeys();
+      this._bindUnload();
     }
 
     destroy() {
       this._stopClock();
       this._unbindKeys();
+      this._unbindUnload();
       if (this.el) this.el.innerHTML = '';
     }
+
+    /* ---------- session persistence (F1) ----------
+       Mocks already resume (mx_mockstate_* in mock.js); practice, daily and
+       bookmark-revision sessions kept nothing - a refresh at Q48/100 erased
+       everything. State is keyed by sessionId and validated against the exact
+       question list, so a different set never resumes stale answers. */
+    _sessionKey() { return this.sessionId ? 'mx_practicestate_' + this.sessionId : null; }
+
+    _saveSession() {
+      const key = this._sessionKey();
+      if (!key || this.finished || !this.questions.length) return;
+      store.set(key, {
+        v: 1, mode: this.mode, title: this.title,
+        uids: this.questions.map(q => q.uid),
+        idx: this.idx,
+        elapsed: Date.now() - this.startedAt,
+        results: Array.from(this.results.entries()),
+        savedAt: Date.now()
+      });
+    }
+
+    _restoreSession() {
+      const key = this._sessionKey();
+      if (!key) return;
+      const saved = store.get(key, null);
+      if (!saved || saved.v !== 1 || !Array.isArray(saved.uids)) return;
+      if (Date.now() - (saved.savedAt || 0) > 30 * 24 * 3600 * 1000) { store.remove(key); return; }
+      if (saved.uids.length !== this.questions.length) return;
+      for (let i = 0; i < saved.uids.length; i++) if (saved.uids[i] !== this.questions[i].uid) return;
+      this.results = new Map(saved.results || []);
+      this.idx = MX.clamp(saved.idx || 0, 0, this.questions.length - 1);
+      if (typeof saved.elapsed === 'number' && saved.elapsed >= 0) this.startedAt = Date.now() - saved.elapsed;
+    }
+
+    _clearSession() {
+      const key = this._sessionKey();
+      if (key) store.remove(key);
+    }
+
+    _bindUnload() {
+      if (!this._sessionKey()) return;
+      this._unloadHandler = e => {
+        if (this.finished) return;
+        e.preventDefault(); e.returnValue = '';
+      };
+      window.addEventListener('beforeunload', this._unloadHandler);
+    }
+    _unbindUnload() { if (this._unloadHandler) { window.removeEventListener('beforeunload', this._unloadHandler); this._unloadHandler = null; } }
 
     /* ---------- data helpers ---------- */
     get current() { return this.questions[this.idx]; }
@@ -73,6 +130,7 @@
         '<span class="score-chip">Answered <b id="sb-answered">0</b>/' + this.questions.length + '</span>' +
         '<span class="score-chip score-chip--ok">Correct <b id="sb-correct">0</b></span>' +
         '<span class="score-chip score-chip--bad">Wrong <b id="sb-wrong">0</b></span>' +
+        '<span class="score-chip">Score <b id="sb-score">0</b></span>' +
         '<span class="score-chip score-chip--time">' + icon('clock', 14) + ' <b id="sb-time">00:00</b></span>' +
         '</div></div><div class="progress"><i id="sb-progress"></i></div></div>' +
         '<div id="q-area"></div>' +
@@ -100,7 +158,9 @@
         questionHeadHTML(q, { index: this.idx, total: this.questions.length }) +
         '<div class="q-input-area"></div>' +
         '<div class="explain hidden" id="explain"></div></div>';
-      area.querySelector('.q-actions').appendChild(bookmarkBtn(q.uid));
+      const qActions = area.querySelector('.q-actions');
+      qActions.appendChild(bookmarkBtn(q.uid));
+      qActions.appendChild(MX.UI.reportBtn(q.uid, q)); // F-5
 
       const inputArea = area.querySelector('.q-input-area');
       if (q.type === 'mcqm') this._renderMulti(inputArea, q, res);
@@ -110,6 +170,7 @@
 
       this._renderDots();
       this._updateScorebar();
+      this._saveSession();
     }
 
     _renderMCQ(container, q, res) {
@@ -259,6 +320,8 @@
           uid: q.uid, exam: q.exam, subject: q.subject, chapter: q.chapter,
           correct: status === 'correct' ? 1 : 0, mode: this.mode
         });
+      } else if (this.mode === 'daily' && MX.UserData.recordLocalDaily) {
+        MX.UserData.recordLocalDaily(); // F5: guests keep a real local streak
       }
       this._paintAnswered(q, this.results.get(q.uid));
       this._showExplain(q, picked);
@@ -308,24 +371,40 @@
     _renderDots() {
       const wrap = $('#q-dots', this.el);
       if (!wrap) return;
-      if (this.questions.length > 30) { wrap.innerHTML = ''; return; }
-      wrap.innerHTML = this.questions.map((q, i) => {
-        const r = this.results.get(q.uid);
+      const n = this.questions.length;
+      const dot = i => {
+        const r = this.results.get(this.questions[i].uid);
         let cls = 'q-dot';
         if (i === this.idx) cls += ' q-dot--current';
         if (r) cls += r.status === 'correct' ? ' q-dot--done' : ' q-dot--wrong';
         return '<button class="' + cls + '" data-i="' + i + '" aria-label="Go to question ' + (i + 1) + '">' + (i + 1) + '</button>';
-      }).join('');
+      };
+      if (n <= 30) {
+        wrap.innerHTML = this.questions.map((_, i) => dot(i)).join('');
+      } else {
+        // C3: a 75-question paper used to lose palette navigation entirely.
+        // Window it like the pyq pagination: edges plus the current window.
+        const nums = new Set([0, 1, n - 2, n - 1, this.idx - 1, this.idx, this.idx + 1]);
+        const ordered = Array.from(nums).filter(i => i >= 0 && i < n).sort((a, b) => a - b);
+        let html = '', last = -2;
+        ordered.forEach(i => {
+          if (i - last > 1) html += '<span class="q-dot-gap" aria-hidden="true">\u2026</span>';
+          html += dot(i);
+          last = i;
+        });
+        wrap.innerHTML = html;
+      }
       wrap.querySelectorAll('.q-dot').forEach(d => d.addEventListener('click', () => this.jump(parseInt(d.dataset.i, 10))));
     }
 
     _updateScorebar() {
       const answered = this.answeredCount, correct = this.correctCount;
       const wrong = answered - correct;
-      const a = $('#sb-answered', this.el), c = $('#sb-correct', this.el), w = $('#sb-wrong', this.el), p = $('#sb-progress', this.el);
+      const a = $('#sb-answered', this.el), c = $('#sb-correct', this.el), w = $('#sb-wrong', this.el), p = $('#sb-progress', this.el), s = $('#sb-score', this.el);
       if (a) a.textContent = answered;
       if (c) c.textContent = correct;
       if (w) w.textContent = wrong;
+      if (s) s.textContent = this.score; // C4: live score with negative marking
       if (p) p.style.width = pct(answered, this.questions.length) + '%';
     }
 
@@ -370,6 +449,8 @@
         this.finished = true;
         this._stopClock();
         this._unbindKeys();
+        this._unbindUnload();
+        this._clearSession();
         // record skips
         this.questions.forEach(q => {
           if (!this.results.has(q.uid)) this.results.set(q.uid, { status: 'skipped', picked: [] });
@@ -413,6 +494,7 @@
         '<div class="flex between" style="margin-bottom:18px;flex-wrap:wrap">' +
         '<div><h3 style="margin:0">Session complete</h3><p class="muted small mb-0">' + escapeHTML(this.title) + ' · ' + this.questions.length + ' questions · ' + timeTaken + '</p></div>' +
         '<div class="flex">' +
+        (wrong ? '<button class="btn btn--primary btn--sm" id="sum-wrong">' + icon('target', 15) + ' Retry wrong (' + wrong + ')</button>' : '') +
         '<button class="btn btn--ghost btn--sm" id="sum-retry">' + icon('refresh', 15) + ' Retry set</button>' +
         '<button class="btn btn--soft btn--sm" id="sum-new">New practice</button></div></div>' +
         '<div class="grid-4">' +
@@ -425,8 +507,22 @@
         (!MX.Auth.isLoggedIn() ? '<p class="small muted mt-16">Log in to save attempts to your dashboard and track progress over time.</p>' : '') +
         '<h4 class="mt-24" style="margin-bottom:12px">Review</h4><div class="review-list">' + list + '</div></div>';
 
+      const wrongBtn = $('#sum-wrong', this.el);
+      if (wrongBtn) wrongBtn.addEventListener('click', () => {
+        // F-2: close the practice loop on the mistakes themselves
+        const qs = this.questions.filter(q => {
+          const r = this.results.get(q.uid);
+          return r && r.status === 'wrong';
+        });
+        if (!qs.length) return;
+        this._clearSession();
+        this.destroy();
+        const s = new PracticeSession({ mode: this.mode, title: this.title + ' \u00b7 wrong answers', record: this.record, questions: qs });
+        s.mount(this.el);
+      });
       $('#sum-retry', this.el).addEventListener('click', () => {
         const qs = this.questions.slice();
+        this._clearSession();
         this.destroy();
         const s = new PracticeSession(Object.assign({}, this._cfg(), { questions: qs }));
         s.mount(this.el);
@@ -434,7 +530,7 @@
       $('#sum-new', this.el).addEventListener('click', () => { window.location.href = this.mode === 'daily' ? 'exams.html' : 'practice.html'; });
     }
 
-    _cfg() { return { mode: this.mode, title: this.title, subtitle: this.subtitle, record: this.record }; }
+    _cfg() { return { mode: this.mode, title: this.title, subtitle: this.subtitle, record: this.record, sessionId: this.sessionId }; }
   }
 
   window.MX = window.MX || {};
