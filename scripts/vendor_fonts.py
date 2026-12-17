@@ -22,6 +22,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 UA = ('Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) '
       'Chrome/120.0.0.0 Safari/537.36')
@@ -35,26 +36,44 @@ FAMILIES = [
 FONT_DIR = 'vendor/fonts'
 
 
-def fetch(url):
-    for _ in range(4):
+def fetch(url, min_len=0, magic=None):
+    """GET with retries; validate the payload before trusting it.
+
+    magic: optional leading byte signature (e.g. b'wOF2' for woff2) - a
+    captive portal or CDN error page must fail loudly here, never be
+    committed as a 'font'."""
+    last_err = None
+    for attempt in range(4):
+        if attempt:
+            time.sleep(2 ** attempt)  # 1s, 2s, 4s backoff
         p = subprocess.run(['curl', '-sf', '--ipv4', '--max-time', '30', '-A', UA, url],
                            capture_output=True)
-        if p.returncode == 0:
-            return p.stdout
-    raise RuntimeError('curl failed for ' + url)
+        if p.returncode != 0:
+            last_err = 'curl exit %d' % p.returncode
+            continue
+        data = p.stdout
+        if len(data) < min_len:
+            last_err = '%d bytes < required %d' % (len(data), min_len)
+            continue
+        if magic and not data.startswith(magic):
+            last_err = 'bad magic (got %r)' % data[:4]
+            continue
+        return data
+    raise RuntimeError('curl failed for %s (%s)' % (url, last_err))
 
 
 os.makedirs(FONT_DIR, exist_ok=True)
 
 faces = []
 for name, query, weight in FAMILIES:
-    css = fetch('https://fonts.googleapis.com/css2?' + query + '&display=swap').decode('utf-8')
+    css = fetch('https://fonts.googleapis.com/css2?' + query + '&display=swap',
+                min_len=500).decode('utf-8')
     blocks = re.findall(r'/\*\s*([a-z0-9-]+)\s*\*/\s*(@font-face\s*\{[^}]+\})', css)
     block = next((b for s2, b in blocks if s2 == 'latin'), blocks[-1][1] if blocks else None)
     if not block:
         sys.exit('no latin block for ' + name)
     url = re.search(r'url\((https://[^)]+\.woff2)\)', block).group(1)
-    data = fetch(url)
+    data = fetch(url, min_len=10240, magic=b'wOF2')
     fname = name.lower().replace(' ', '-') + '-latin-var.woff2'
     with open(FONT_DIR + '/' + fname, 'wb') as f:
         f.write(data)
