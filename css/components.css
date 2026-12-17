@@ -364,7 +364,7 @@
 @keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-11px); } }
 @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 @keyframes shimmer { 100% { transform: translateX(100%); } }
-@keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 0; transform: translateX(24px); } to { opacity: 0; transform: translateX(24px); } }
+@keyframes toastIn { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes toastOut { to { opacity: 0; transform: translateX(24px); } }
 @keyframes modalIn { from { opacity: 0; transform: translateY(14px) scale(0.98); } to { opacity: 1; transform: none; } }
 
