@@ -4,8 +4,8 @@
 'use strict';
 
 (function () {
-  const { $, escapeHTML, pct, relTime, dateKeyOf, fmtClock } = MX;
-  const { icon, emptyState, loginPrompt } = MX.UI;
+  const { $, escapeHTML, pct, relTime, dateKeyOf, fmtClock, todayStr, store } = MX;
+  const { icon, emptyState, loginPrompt, toast } = MX.UI;
 
   function computeStats(attempts) {
     const total = attempts.length;
@@ -57,8 +57,11 @@
       '<div class="avatar-xl">' + escapeHTML(initial) + '</div>' +
       '<div class="grow"><h1 style="font-size:1.6rem;margin-bottom:2px">Welcome back, ' + escapeHTML(firstName) + '</h1>' +
       '<p class="muted small mb-0">Member since ' + MX.fmtDate(user.createdAt) + ' · ' + stats.total + ' questions attempted</p></div>' +
+      '<div class="flex" style="gap:10px;flex-wrap:wrap;align-items:center">' +
       '<div class="streak-pill">' + icon('fire', 17) + streak + '-day daily streak</div>' +
-      '</div>' +
+      '<button class="btn btn--ghost btn--sm" id="dash-export">' + icon('download', 15) + ' Export</button>' +
+      '<button class="btn btn--ghost btn--sm" id="dash-import">' + icon('upload', 15) + ' Import</button>' +
+      '</div></div>' +
 
       '<div class="grid-4 mt-32">' +
       '<div class="stat-card"><div class="stat-ic" style="background:var(--primary-soft);color:var(--primary)">' + icon('target', 19) + '</div><div class="stat-value">' + stats.total + '</div><div class="stat-label">Questions attempted</div></div>' +
@@ -131,15 +134,74 @@
       '<a class="btn btn--soft btn--sm" href="practice.html?exam=' + encodeURIComponent(w.exam) + '&subject=' + encodeURIComponent(w.subject) + '&chapter=' + encodeURIComponent(w.chapter) + '">Practice</a></div>'
     ).join('') : '<p class="muted small">' + (stats.total ? 'No weak areas right now — keep practicing to keep this list empty.' : 'Attempt at least a few questions to unlock focus areas.') + '</p>';
 
+    // F-6: one click turns the flagged chapters into a targeted 10-question drill
+    if (weak.length) {
+      const weakChapters = new Set(weak.map(w => w.chapter));
+      const uids = [];
+      const pick = list => list.forEach(a => {
+        if (uids.length >= 10 || !weakChapters.has(a.chapter) || uids.indexOf(a.uid) !== -1) return;
+        uids.push(a.uid);
+      });
+      pick(attempts.filter(a => !a.correct).reverse()); // mistakes first
+      pick(attempts.slice().reverse());                 // then anything in a weak chapter
+      if (uids.length) {
+        const cta = document.createElement('a');
+        cta.className = 'btn btn--primary btn--sm mt-8';
+        cta.href = 'practice.html?mode=weakset';
+        cta.innerHTML = icon('zap', 15) + ' Practice my weak spots (' + uids.length + ' Qs)';
+        cta.addEventListener('click', () => store.set('mx_weakset', uids));
+        $('#dash-weak').appendChild(cta);
+      }
+    }
+
     // recent activity
     const recent = attempts.slice(-8).reverse();
     $('#dash-recent').innerHTML = recent.length ? recent.map(a => {
       const q = MX.Bank.get(a.uid);
-      const label = q ? q.text.replace(/\n/g, ' ').slice(0, 44) + (q.text.length > 44 ? '…' : '') : a.subject;
-      return '<tr><td class="t-strong">' + escapeHTML(label) + '</td><td>' + escapeHTML(a.mode || 'practice') + '</td>' +
+      // C8: renderPlain typesets LaTeX in snippets instead of showing raw \frac
+      const raw = q ? q.text.replace(/\s+/g, ' ').trim() : '';
+      const snippet = raw.slice(0, 60);
+      const label = q
+        ? (window.MX.Math && MX.Math.renderPlain ? MX.Math.renderPlain(snippet) : escapeHTML(snippet)) + (raw.length > 60 ? '…' : '')
+        : escapeHTML(a.subject);
+      return '<tr><td class="t-strong">' + label + '</td><td>' + escapeHTML(a.mode || 'practice') + '</td>' +
         '<td>' + (a.correct ? '<span class="badge badge--success">Correct</span>' : '<span class="badge badge--danger">Wrong</span>') + '</td>' +
         '<td class="muted small">' + relTime(a.ts) + '</td></tr>';
     }).join('') : '<tr><td colspan="4" class="muted center" style="padding:22px">No activity yet. <a href="practice.html">Start practicing</a>.</td></tr>';
+
+    // T3/F-3: local data deserves an exit door
+    const exportBtn = $('#dash-export');
+    if (exportBtn) exportBtn.addEventListener('click', () => {
+      const data = MX.UserData.exportAll();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'maxelit-progress-' + todayStr() + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      toast('Progress exported. Keep the file safe - it restores your data in any browser.', 'success');
+    });
+    const importBtn = $('#dash-import');
+    if (importBtn) importBtn.addEventListener('click', () => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'application/json,.json';
+      input.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        try {
+          const text = await file.text();
+          const n = MX.UserData.importAll(JSON.parse(text));
+          toast('Imported ' + n + ' entr' + (n === 1 ? 'y' : 'ies') + '. Your dashboard is up to date.', 'success');
+          render();
+        } catch (err) {
+          toast(err && err.message ? err.message : 'Import failed - is this a Maxelit export file?', 'error');
+        }
+      });
+      input.click();
+    });
   }
 
   function init() {
