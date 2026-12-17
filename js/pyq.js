@@ -16,7 +16,7 @@
     ['difficulty', 'Easy to Hard']
   ];
   const DIFF_ORDER = { Easy: 0, Moderate: 1, Hard: 2 };
-  let state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null, sort: 'latest' };
+  let state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', type: '', search: '', page: 1, paperId: null, sort: 'latest', deepUid: '' };
 
   function sortedList(list) {
     const by = state.sort;
@@ -76,6 +76,28 @@
     const main = $('#pyq-main');
     let list;
     let paper = null;
+    let scopeNote = '';
+
+    if (state.deepUid) {
+      // F-9: per-question deep link (pyq.html?q=uid) - shareable card view
+      main.innerHTML = '<div class="center muted" style="padding:40px">' + icon('refresh', 18) + ' Loading question…</div>';
+      const dq = await MX.Bank.getAsync(state.deepUid);
+      if (!dq) {
+        main.innerHTML = emptyState('search', 'Question not found',
+          'This question link points to a question that is no longer in the bank.',
+          '<button class="btn btn--primary btn--sm" id="q-clear-deep">Show all questions</button>');
+      } else {
+        main.innerHTML =
+          '<div class="flex between mb-16" style="flex-wrap:wrap">' +
+          '<button class="btn btn--ghost btn--sm" id="q-clear-deep">' + icon('arrowLeft', 15) + ' All questions</button>' +
+          '<span class="badge badge--primary">Shared question</span></div>' +
+          questionReviewHTML(dq);
+      }
+      const clr = $('#q-clear-deep');
+      if (clr) clr.addEventListener('click', () => { state.deepUid = ''; renderQuestions(); });
+      wireCards();
+      return;
+    }
 
     if (state.paperId) {
       paper = MX.Bank.paperById(state.paperId);
@@ -96,7 +118,14 @@
           await MX.Bank.loadExamAll(state.exam);
         }
       }
-      list = sortedList(MX.Bank.filter({ exam: state.exam, year: state.year, subject: state.subject, difficulty: state.difficulty, search: state.search }));
+      list = sortedList(MX.Bank.filter({ exam: state.exam, year: state.year, subject: state.subject, difficulty: state.difficulty, type: state.type, search: state.search }));
+      // F2: "All exams" only searches the five eagerly loaded general banks -
+      // disclose the real scope instead of a misleading "No questions found"
+      const totalBank = MX.Bank.counts().total;
+      const loaded = MX.Bank.all().length;
+      scopeNote = (!state.exam && totalBank > loaded)
+        ? 'Searching ' + loaded.toLocaleString() + ' of ' + totalBank.toLocaleString() + ' questions - pick an exam (and year) to include the full JEE archive.'
+        : '';
     }
 
     const totalPages = Math.max(1, Math.ceil(list.length / PER_PAGE));
@@ -116,7 +145,8 @@
       const to = Math.min(state.page * PER_PAGE, list.length);
       html += '<div class="results-bar"><span class="results-count">' +
         icon('list', 15) + ' Showing <b>' + from + '\u2013' + to + '</b> of <b>' + list.length.toLocaleString() + '</b> question' + (list.length === 1 ? '' : 's') + '</span>' +
-        '<span class="results-sort">' + icon('layers', 15) + ' ' + escapeHTML(sortLabel) + '</span></div>';
+        '<span class="results-sort">' + icon('layers', 15) + ' ' + escapeHTML(sortLabel) + '</span></div>' +
+        (scopeNote ? '<p class="hint" style="margin:6px 0 14px">' + escapeHTML(scopeNote) + '</p>' : '');
     }
     if (!slice.length) {
       html += emptyState('search', 'No questions found', 'Adjust the filters or search with a different keyword.');
@@ -140,6 +170,12 @@
       state.page = parseInt(btn.dataset.pageJump, 10); renderQuestions();
     }));
 
+    wireCards();
+  }
+
+  /* Shared per-card wiring: reveal toggle, bookmark, share, report. */
+  function wireCards() {
+    const main = $('#pyq-main');
     main.querySelectorAll('.qa-toggle').forEach(btn => btn.addEventListener('click', () => {
       const card = btn.closest('.q-card');
       const q = cardQuestion(card);
@@ -154,7 +190,10 @@
     }));
     main.querySelectorAll('.q-card .q-actions').forEach(z => {
       const uid = z.closest('.q-card').dataset.uid;
+      const q = MX.Bank.get(uid);
       z.appendChild(bookmarkBtn(uid));
+      if (q) z.appendChild(MX.UI.shareBtn(uid)); // F-9
+      z.appendChild(MX.UI.reportBtn(uid, q));    // F-5
     });
   }
 
@@ -195,9 +234,10 @@
       state.exam = params.get('exam') || '';
       state.subject = params.get('subject') || '';
       if (params.get('paper')) { state.tab = 'questions'; state.paperId = params.get('paper'); }
+      if (params.get('q')) { state.tab = 'questions'; state.deepUid = params.get('q'); } // F-9 deep link
       if (params.get('year')) state.year = params.get('year');
 
-      const examSel = $('#pf-exam'), yearSel = $('#pf-year'), subjSel = $('#pf-subject'), diffSel = $('#pf-difficulty'), search = $('#pf-search'), sortSel = $('#pf-sort');
+      const examSel = $('#pf-exam'), yearSel = $('#pf-year'), subjSel = $('#pf-subject'), diffSel = $('#pf-difficulty'), typeSel = $('#pf-type'), search = $('#pf-search'), sortSel = $('#pf-sort');
       sortSel.innerHTML = SORTS.map(s => '<option value="' + s[0] + '">' + s[1] + '</option>').join('');
       sortSel.value = state.sort;
       sortSel.addEventListener('change', () => { state.sort = sortSel.value; state.page = 1; if (state.tab === 'questions') renderQuestions(); });
@@ -219,6 +259,7 @@
       examSel.value = state.exam;
       fillYears(); fillSubjects();
       diffSel.value = state.difficulty;
+      if (typeSel) typeSel.value = state.type;
       if (state.search) search.value = state.search;
 
       examSel.addEventListener('change', () => {
@@ -229,14 +270,15 @@
       yearSel.addEventListener('change', () => { state.year = yearSel.value; rerender(); });
       subjSel.addEventListener('change', () => { state.subject = subjSel.value; rerender(); });
       diffSel.addEventListener('change', () => { state.difficulty = diffSel.value; rerender(); });
+      if (typeSel) typeSel.addEventListener('change', () => { state.type = typeSel.value; rerender(); });
       search.addEventListener('input', debounce(() => {
         state.search = search.value.trim();
         if (state.search) { state.tab = 'questions'; state.paperId = null; }
         syncTabs(); rerender();
       }, 300));
       $('#pf-reset').addEventListener('click', () => {
-        state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', search: '', page: 1, paperId: null, sort: state.sort };
-        examSel.value = ''; fillYears(); fillSubjects(); diffSel.value = ''; search.value = '';
+        state = { tab: 'papers', exam: '', year: '', subject: '', difficulty: '', type: '', search: '', page: 1, paperId: null, sort: state.sort, deepUid: '' };
+        examSel.value = ''; fillYears(); fillSubjects(); diffSel.value = ''; if (typeSel) typeSel.value = ''; search.value = '';
         syncTabs(); papersView();
       });
 
