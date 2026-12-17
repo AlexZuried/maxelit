@@ -9,7 +9,7 @@
   const { $, escapeHTML, getParams } = MX;
   const { icon, examBadge, examAccent, emptyState } = MX.UI;
 
-  const EXAM_ORDER = ['JEE Main', 'JEE Advanced', 'SSC CGL', 'IBPS PO', 'RRB NTPC', 'UPSC CSE Prelims', 'CUET (UG)'];
+  const EXAM_ORDER = ['JEE Main', 'JEE Advanced', 'NEET', 'SSC CGL', 'IBPS PO', 'RRB NTPC', 'UPSC CSE Prelims', 'CUET (UG)'];
 
   function examCardHTML(e, counts) {
     const n = counts.byExam[e.name] || 0;

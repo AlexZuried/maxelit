@@ -87,6 +87,18 @@
       "icon": "flask",
       "accent": "#155E63",
       "marks": [3, -1]
+    },
+    {
+      "id": "neet",
+      "name": "NEET",
+      "full_name": "National Eligibility cum Entrance Test",
+      "category": "Medical Entrance",
+      "tagline": "9,400+ previous-year questions back to 1988 across Physics, Chemistry and Biology with official +4/-1 marking.",
+      "description": "NEET is the national entrance examination for MBBS, BDS and AYUSH admissions. Practice 39 years of Physics, Chemistry and Biology previous-year questions in the exact +4/-1 marking scheme.",
+      "subjects": ["Physics", "Chemistry", "Biology"],
+      "icon": "heart",
+      "accent": "#9F1239",
+      "marks": [4, -1]
     }
   ]
 }
