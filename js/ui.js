@@ -44,13 +44,16 @@
     flask: '<path d="M10 2v7L4.5 19a2 2 0 0 0 1.8 3h11.4a2 2 0 0 0 1.8-3L14 9V2"/><line x1="8" y1="2" x2="16" y2="2"/><line x1="7" y1="15" x2="17" y2="15"/>',
     calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
     fire: '<path d="M12 22c4.4 0 8-3.6 8-8 0-3.5-2-6.6-4-8.5.3 2-.4 3.6-1.5 4.7C14 7 13 4.5 10 2c.5 3-1 5-2.5 6.5C6 10 4 12 4 14c0 4.4 3.6 8 8 8z"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>',
     chevronDown: '<polyline points="6 9 12 15 18 9"/>',
     info: '<circle cx="12" cy="12" r="9"/><line x1="12" y1="11" x2="12" y2="16"/><circle cx="12" cy="8" r="0.6"/>',
     layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
     list: '<line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="0.7"/><circle cx="4" cy="12" r="0.7"/><circle cx="4" cy="18" r="0.7"/>',
     fileText: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>',
     helpCircle: '<circle cx="12" cy="12" r="9"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.6"/>',
-    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06-.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
   };
   const FILLED = new Set(['star', 'bookmark', 'play']);
 
@@ -103,21 +106,39 @@
   // modal() call stacked a new keydown/backdrop listener on top of the old ones
   let modalEscHandler = null;
   let modalBackdropHandler = null;
+  let modalTrapHandler = null;
+  let modalLastFocus = null;
+  let modalOnClose = null;
+
+  function focusables(root) {
+    return Array.from(root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+      .filter(el => !el.disabled && el.getClientRects().length > 0);
+  }
 
   function closeModal() {
     const root = $('#modal-root');
     if (root) { root.innerHTML = ''; root.removeAttribute('class'); }
     if (modalEscHandler) { document.removeEventListener('keydown', modalEscHandler); modalEscHandler = null; }
     if (modalBackdropHandler && root) { root.removeEventListener('click', modalBackdropHandler); modalBackdropHandler = null; }
+    if (modalTrapHandler) { document.removeEventListener('keydown', modalTrapHandler, true); modalTrapHandler = null; }
+    const cb = modalOnClose; modalOnClose = null;
+    // P1: restore focus to the element that opened the dialog
+    if (modalLastFocus && document.contains(modalLastFocus)) { try { modalLastFocus.focus(); } catch (e) { /* detached */ } }
+    modalLastFocus = null;
     document.body.style.overflow = '';
+    // P1: confirmModal's promise must settle even when dismissed via Esc,
+    // the backdrop or the close button - a hanging promise is a trap
+    if (cb) { try { cb(); } catch (e) { console.error(e); } }
   }
 
   function modal(opts) {
     const root = $('#modal-root');
     if (!root) return null;
+    modalLastFocus = document.activeElement;
+    modalOnClose = opts.onClose || null;
     root.className = 'modal-root';
     root.innerHTML =
-      '<div class="modal" role="dialog" aria-modal="true" aria-label="' + escapeHTML(opts.title || 'Dialog') + '">' +
+      '<div class="modal" role="dialog" aria-modal="true" tabindex="-1" aria-label="' + escapeHTML(opts.title || 'Dialog') + '">' +
       '<div class="modal-head"><h3>' + escapeHTML(opts.title || '') + '</h3>' +
       (opts.dismissible === false ? '' : '<button class="icon-btn modal-close" aria-label="Close dialog">' + icon('x') + '</button>') + '</div>' +
       '<div class="modal-body">' + (opts.html || '') + '</div>' +
@@ -146,17 +167,34 @@
       if (e.target === root && opts.dismissible !== false) closeModal();
     };
     root.addEventListener('click', modalBackdropHandler);
+    // P1: trap Tab inside the dialog and focus it on open
+    modalTrapHandler = e => {
+      if (e.key !== 'Tab') return;
+      const items = focusables(root);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!root.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', modalTrapHandler, true);
+    const dlg = root.querySelector('.modal');
+    const items = focusables(root);
+    (items[0] || dlg).focus();
     return root;
   }
 
   function confirmModal(title, html, confirmLabel, danger) {
     return new Promise(resolve => {
+      let settled = false;
+      const done = v => { if (!settled) { settled = true; resolve(v); } };
       modal({
         title,
         html,
+        onClose: () => done(false), // resolves false on Esc / backdrop / X dismissal
         actions: [
-          { label: 'Cancel', cls: 'btn--ghost', onClick: () => resolve(false) },
-          { label: confirmLabel || 'Confirm', cls: danger ? 'btn--danger' : 'btn--primary', onClick: () => resolve(true) }
+          { label: 'Cancel', cls: 'btn--ghost', onClick: () => done(false) },
+          { label: confirmLabel || 'Confirm', cls: danger ? 'btn--danger' : 'btn--primary', onClick: () => done(true) }
         ]
       });
     });
@@ -275,7 +313,7 @@
       '<span class="badge diff-chip diff-' + escapeHTML(q.difficulty) + '">' + escapeHTML(q.difficulty) + '</span>' +
       '<span class="badge">' + escapeHTML(typeLabel(q.type)) + '</span>' +
       (opts.yearBadge && q.year ? '<span class="badge badge--primary">' + escapeHTML(paperShortTitle(q)) + '</span>' : '') +
-      '<span class="badge badge--primary">+' + q.marks[0] + ' / ' + q.marks[1] + '</span>' +
+      '<span class="badge badge--primary" title="Marks: +' + q.marks[0] + ' correct, ' + q.marks[1] + ' wrong">+' + q.marks[0] + ' / ' + q.marks[1] + '</span>' +
       '</div><div class="q-actions"></div></div>' +
       '<div class="q-text">' + questionTextHTML(q) + '</div>';
   }
@@ -381,6 +419,51 @@
     return btn;
   }
 
+  /* F-5/P4: report a wrong answer or broken figure straight to the repo -
+     21,906 questions with partially inferred keys need a user quality loop. */
+  const REPORT_URL = 'https://github.com/alexzuried/maxelit/issues/new';
+
+  function reportBtn(uid, q) {
+    const a = document.createElement('a');
+    a.className = 'btn btn--ghost btn--sm';
+    a.href = REPORT_URL +
+      '?title=' + encodeURIComponent('Question report: ' + uid) +
+      '&body=' + encodeURIComponent(
+        'Question UID: ' + uid +
+        '\nExam: ' + ((q && q.exam) || '') +
+        '\nPaper: ' + ((q && q.paperTitle) || '') +
+        '\n\nWhat is wrong? (wrong answer / missing figure / typo / broken math)\n');
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.innerHTML = icon('flag', 14) + ' Report';
+    a.setAttribute('aria-label', 'Report a problem with this question');
+    return a;
+  }
+
+  /* F-9: shareable per-question deep link (pyq.html?q=uid). */
+  function shareBtn(uid) {
+    const btn = document.createElement('button');
+    btn.className = 'btn btn--ghost btn--sm';
+    btn.type = 'button';
+    btn.innerHTML = icon('share', 14) + ' Share';
+    btn.setAttribute('aria-label', 'Copy a link to this question');
+    btn.addEventListener('click', () => {
+      const url = location.origin + location.pathname + '?q=' + encodeURIComponent(uid);
+      const copied = () => toast('Question link copied.', 'success');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(copied, () => toast(url, 'info'));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); copied(); } catch (e) { toast(url, 'info'); }
+        ta.remove();
+      }
+    });
+    return btn;
+  }
+
   function emptyState(iconName, title, text, cta) {
     return '<div class="empty"><div class="empty-ic">' + icon(iconName, 26) + '</div><h3>' + escapeHTML(title) + '</h3><p>' +
       (text || '') + '</p>' + (cta || '') + '</div>';
@@ -414,5 +497,5 @@
   });
 
   window.MX = window.MX || {};
-  window.MX.UI = { icon, toast, modal, confirmModal, closeModal, examBadge, examAccent, typeLabel, questionHeadHTML, questionTextHTML, optionsStaticHTML, explanationHTML, bookmarkBtn, emptyState, loginPrompt, mrender, ICONS };
+  window.MX.UI = { icon, toast, modal, confirmModal, closeModal, examBadge, examAccent, typeLabel, questionHeadHTML, questionTextHTML, optionsStaticHTML, explanationHTML, bookmarkBtn, emptyState, loginPrompt, mrender, ICONS, reportBtn, shareBtn };
 })();
