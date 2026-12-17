@@ -44,6 +44,7 @@
   let run = null;
   let timerInt = null;
   let submitted = false;
+  let mockKeyHandler = null; // C2: keyboard shortcuts in the timed runner
 
   function stateKey(id) { return 'mx_mockstate_' + id; }
 
@@ -119,7 +120,7 @@
       '<div class="center"><h2 style="font-size:1.5rem">' + escapeHTML(def.title) + '</h2>' +
       '<p class="muted" style="margin-top:6px">' + escapeHTML(def.description || 'Timed mock test') + '</p></div>' +
       '<div class="meta-grid mt-24">' +
-      '<div class="meta-cell"><div class="mv">' + def.displayCount + '</div><div class="ml">Questions</div></div>' +
+      '<div class="meta-cell"><div class="mv" id="mi-count">' + def.displayCount + '</div><div class="ml">Questions</div></div>' +
       '<div class="meta-cell"><div class="mv">' + def.duration_minutes + ' min</div><div class="ml">Duration</div></div>' +
       '<div class="meta-cell"><div class="mv">' + (meta ? '+' + meta.marks[0] : 'Real') + '</div><div class="ml">Per correct</div></div>' +
       '<div class="meta-cell"><div class="mv">' + (meta ? meta.marks[1] : 'Neg.') + '</div><div class="ml">Per wrong</div></div>' +
@@ -128,9 +129,11 @@
       '<li>' + icon('clock', 17) + '<span>The timer starts as soon as you begin. The test <b>auto-submits</b> when time runs out.</span></li>' +
       '<li>' + icon('check', 17) + '<span>Questions carry <b>' + marking + '</b>, taken from the real exam pattern. Skipped questions score 0.</span></li>' +
       '<li>' + icon('flag', 17) + '<span>Use <b>Mark for review</b> to flag questions you want to revisit before submitting.</span></li>' +
+      '<li>' + icon('zap', 17) + '<span>Keyboard shortcuts work here too: <b>1-4</b> / <b>A-D</b> to pick, <b>Enter</b> to save &amp; next, <b>&larr;</b>/<b>&rarr;</b> to move.</span></li>' +
       '<li>' + icon('refresh', 17) + '<span>' + (resumable ? 'You have a <b>test in progress</b> - your answers and the remaining time are saved.' : 'Your progress is saved in this browser tab, so an accidental refresh will not lose your answers.') + '</span></li>' +
       '</ul>' +
       (!MX.Auth.isLoggedIn() ? '<div class="demo-hint">You are not logged in - you can still take the test, but the result will not be saved to your dashboard. <a href="login.html?next=' + encodeURIComponent('mock-test.html?test=' + def.id) + '">Log in first</a>.</div>' : '') +
+      '<p class="hint center" id="mi-note" style="margin-top:10px"></p>' +
       '<div class="center mt-24">' +
       (resumable ? '<button class="btn btn--primary btn--lg" id="resume-test">' + icon('play', 16) + ' Resume test</button>' +
         '<button class="btn btn--ghost" id="restart-test" style="margin-left:10px">Start over</button>'
@@ -163,6 +166,24 @@
       run = { started: false, deadline: Date.now() + def.duration_minutes * 60000, answers: {}, marked: [], idx: 0, submitted: false };
       renderInstructions(false);
     });
+
+    // F4: fetch the paper in the background so the instructions show the real
+    // gradeable count before the timer starts - a "50 Qs" card can materialize
+    // fewer questions when some lack a machine-readable answer key
+    if (!run.started && !run.submitted) {
+      materialize().then(qs => {
+        const cell = $('#mi-count');
+        if (!cell) return;
+        cell.textContent = qs.length;
+        const note = $('#mi-note');
+        if (note && qs.length !== def.displayCount) {
+          const diff = def.displayCount - qs.length;
+          note.innerHTML = 'This paper serves <b>' + qs.length + ' gradeable</b> questions - ' +
+            diff + ' listed question' + (diff === 1 ? '' : 's') +
+            ' lack a machine-readable answer key and are excluded from timed runs.';
+        }
+      }).catch(() => { /* Start surfaces the load error */ });
+    }
   }
 
   function renderRunning() {
@@ -207,6 +228,36 @@
       if (run.idx < questions.length - 1) run.idx++;
       renderQuestion(); paintPalette(); saveState();
     });
+
+    // C2: the timed mode is where speed matters most - port the practice keys
+    mockKeyHandler = e => {
+      if (submitted) return;
+      if (document.querySelector('.modal-root')) return; // a dialog is open
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
+      const q = questions[run.idx];
+      if (!q) return;
+      const keyMap = { '1': 'A', '2': 'B', '3': 'C', '4': 'D', a: 'A', b: 'B', c: 'C', d: 'D' };
+      const k = e.key.toLowerCase();
+      if (keyMap[k] && q.options.length) {
+        const target = Array.from($('#t-qarea').querySelectorAll('.opt')).find(b => b.dataset.label === keyMap[k]);
+        if (target) { e.preventDefault(); target.click(); return; }
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        // flush a not-yet-debounced integer answer before Save & next
+        const intIn = $('#t-int');
+        if (intIn && intIn.value.trim()) {
+          run.answers[q.uid] = [intIn.value.trim()];
+          paintPalette();
+        }
+        $('#t-next').click();
+        return;
+      }
+      if (e.key === 'ArrowRight') { e.preventDefault(); $('#t-next').click(); }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); $('#t-prev').click(); }
+    };
+    document.addEventListener('keydown', mockKeyHandler);
 
     renderQuestion();
     paintPalette();
@@ -314,6 +365,7 @@
     submitted = true;
     stopTimer();
     closeModal();
+    if (mockKeyHandler) { document.removeEventListener('keydown', mockKeyHandler); mockKeyHandler = null; }
     window.removeEventListener('beforeunload', beforeUnloadGuard);
 
     let correct = 0, wrong = 0, skipped = 0, score = 0, maxScore = 0;
