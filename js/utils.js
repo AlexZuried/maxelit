@@ -82,8 +82,8 @@ function mulberry32(seed) {
   return function () {
     a |= 0; a = (a + 0x6D2B79F5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    t = Math.imul(t ^ (t >>> 7), 61 | t) ^ t;
+    return ((t ^ (t >>> 16)) >>> 0) / 4294967296;
   };
 }
 
@@ -120,19 +120,19 @@ const store = {
 };
 
 /* Storage versioning (P3-c): derived, per-question data cached in localStorage
-   (mock session state, cached answer-recovery results) can go stale when the
-   bank is regenerated and question uids shift. data.js compares a bank
-   fingerprint against 'mx_data_version' and calls purgeVolatile() when it
-   changes. User data (mx_users, mx_session, mx_custom_*, mx_bookmarks,
-   mx_theme) is never touched. */
-const VOLATILE_KEY_PREFIX = 'mx_mockstate_';
+   (mock session state, practice resume state, cached answer-recovery results)
+   can go stale when the bank is regenerated and question uids shift. data.js
+   compares a bank fingerprint against 'mx_data_version' and calls
+   purgeVolatile() when it changes. User data (mx_users, mx_session,
+   mx_custom_*, mx_bookmarks, mx_theme) is never touched. */
+const VOLATILE_KEY_PREFIXES = ['mx_mockstate_', 'mx_practicestate_'];
 
 store.purgeVolatile = function purgeVolatile() {
   try {
     const stale = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k.indexOf(VOLATILE_KEY_PREFIX) === 0) stale.push(k);
+      if (k && VOLATILE_KEY_PREFIXES.some(function (p) { return k.indexOf(p) === 0; })) stale.push(k);
     }
     stale.forEach(k => store.remove(k));
     return stale.length;

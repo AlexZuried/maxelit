@@ -51,6 +51,7 @@
         '<button class="btn btn--soft btn--sm qa-toggle">Show answer</button></div>';
       const actions = card.querySelector('.q-actions');
       actions.appendChild(bookmarkBtn(q.uid));
+      actions.appendChild(MX.UI.reportBtn(q.uid, q)); // F-5
       card.addEventListener('bmchange', e => { if (!e.detail.on) { card.remove(); refreshCount(); } });
       list.appendChild(card);
     });

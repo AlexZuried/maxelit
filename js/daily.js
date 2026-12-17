@@ -9,9 +9,7 @@
   const { icon, emptyState } = MX.UI;
 
   function last7Strip() {
-    const days = new Set(
-      MX.UserData.getAttempts().filter(a => a.mode === 'daily').map(a => dateKeyOf(a.ts))
-    );
+    const days = MX.UserData.dailyDays(); // F5: includes guest local days
     const labels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     let html = '';
     for (let i = 6; i >= 0; i--) {
@@ -56,7 +54,8 @@
         questions,
         mode: 'daily',
         title: "Today's challenge · " + dateLabel,
-        subtitle: '5 questions, mixed exams'
+        subtitle: '5 questions, mixed exams',
+        sessionId: 'daily-' + todayStr() // F1: a refresh keeps today's answers
       });
       session.mount($('#daily-session'));
 
