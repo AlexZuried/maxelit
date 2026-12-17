@@ -1,21 +1,31 @@
 name: CI
 
-# P2-a: corpus render gate. Renders every text field of the full question
-# bank through js/math.js on every push/PR that can affect rendering.
-# Fails on KaTeX parse errors, textbackslash escape leaks, new bare-\frac
-# literals, or > 25 renderer fallbacks - the same gates validated locally
-# by scripts/corpus-test/test.js.
+# corpus-render (P2-a): renders every text field of the full question bank
+#   through js/math.js - fails on KaTeX parse errors, textbackslash escape
+#   leaks, new bare-\frac literals, or > 25 renderer fallbacks (the same
+#   gates validated locally by scripts/corpus-test/test.js).
+# bank-integrity: validates data/banks/index.json against the shard files
+#   (scripts/ci/check-bank.mjs) so a missing/corrupt shard or a stale
+#   manifest can never deploy - data.js would show users the
+#   "question bank failed to load" banner instead.
+#
+# No `paths:` filter on purpose: required status checks must run on every
+# pull request, otherwise PRs that don't touch js/data hang on "Expected".
 
 on:
   pull_request:
-    paths: ['js/**', 'data/**', 'scripts/corpus-test/**']
   push:
     branches: [main]
-    paths: ['js/**', 'data/**', 'scripts/corpus-test/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # cancel superseded runs on PR branches; never on main - each main run
+  # gates the deployed site
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   corpus-render:
@@ -32,3 +42,14 @@ jobs:
         run: npm ci --prefix scripts/corpus-test
       - name: Corpus render gate
         run: node scripts/corpus-test/test.js
+
+  bank-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+      - name: Bank integrity check
+        run: node scripts/ci/check-bank.mjs
