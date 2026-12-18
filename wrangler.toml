@@ -2,8 +2,17 @@
 #
 # Deploy, either way:
 #   * Dashboard: Workers & Pages -> Create application -> Pages -> Connect to
-#     Git -> pick this repo. Cloudflare reads this file and configures the
-#     project automatically (output dir ".", no build command).
+#     Git -> pick this repo (output dir ".", no build command). One thing it
+#     does NOT auto-configure: the Deploy command. With a wrangler.toml in
+#     the repo it resolves to the Workers command `npx wrangler deploy`,
+#     which fails on a static site with "[ERROR] Missing entry-point to
+#     Worker script or to assets directory" (after a "run `wrangler deploy`
+#     on a Pages project" warning). Set it once in Settings -> Build &
+#     deployments -> Build configuration -> Deploy command:
+#         npx wrangler pages deploy
+#     No args needed: name and pages_build_output_dir come from this file.
+#     If your Pages project is named differently, use
+#     `npx wrangler pages deploy . --project-name <project-name>`.
 #   * CLI: npx wrangler pages deploy . --project-name maxelit
 #
 # Read BEFORE flipping the switch (docs/DEPLOYMENT.md has the full checklist):

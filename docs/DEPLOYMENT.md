@@ -17,8 +17,21 @@ repo housekeeping that unblocks it.
 Deploy options:
 
 - **Dashboard:** Workers & Pages → Create → Pages → Connect to Git → pick
-  `maxelit`. Cloudflare reads `wrangler.toml` and configures itself; preview
-  builds arrive for every PR.
+  `maxelit`; preview builds arrive for every PR. One thing Cloudflare does
+  not auto-configure is the **Deploy command**: with `wrangler.toml` in the
+  repo it resolves to the Workers command `npx wrangler deploy`, which fails
+  on a static site with `Missing entry-point to Worker script or to assets
+  directory` (after the "run `wrangler deploy` on a Pages project" warning).
+  Set it once under Settings → Build & deployments → Build configuration →
+  Deploy command:
+
+  ```bash
+  npx wrangler pages deploy
+  ```
+
+  No args needed — `name` and `pages_build_output_dir` come from
+  `wrangler.toml`. If your Pages project is named differently, use
+  `npx wrangler pages deploy . --project-name <project-name>` instead.
 - **CLI:** `npx wrangler pages deploy . --project-name maxelit`
 
 ### Hard limits — read before the first deploy
