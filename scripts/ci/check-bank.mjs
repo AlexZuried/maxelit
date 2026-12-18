@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-/* Maxelit CI - bank integrity gate (scripts/ci/check-bank.mjs)
-   Validates the deployed question-bank data so a missing or corrupt shard,
-   or a stale manifest, can never ship. data.js degrades to its
-   "question bank failed to load" banner when a shard 404s in production -
-   this job catches that before users do. No dependencies, plain node.
+/* Tilexam CI - bank integrity gate (scripts/ci/check-bank.mjs)
+   Validates the question-bank data so a missing or corrupt shard, or a
+   stale manifest, can never ship. data.ts degrades to its "question bank
+   failed to load" banner when a shard 404s in production - this job catches
+   that before users do. No dependencies, plain node.
 
    Fatal (exit 1):
      - eager files (exams.json, mock_tests.json, general-*.json) missing/invalid
@@ -17,22 +17,37 @@
      - manifest.papers ids not listed inside their year's papers array
      - papers without an explicit questions count
 
+   Manifest shard paths are PUBLIC URL paths ("data/banks/..."); on disk the
+   shards live under frontend/data/banks - resolveRepoPath() handles both the
+   pre- and post-restructure layouts.
+
    Run locally:  node scripts/ci/check-bank.mjs  (from the repo root) */
 import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+
+function resolveRepoPath(rel) {
+  const direct = path.join(ROOT, rel);
+  if (existsSync(direct)) return direct;
+  const underFrontend = path.join(ROOT, 'frontend', rel);
+  if (existsSync(underFrontend)) return underFrontend;
+  return direct;
+}
 
 const errors = [];
 const notes = [];
 
-function readJSON(path) {
+function readJSON(relPath) {
   try {
-    return JSON.parse(readFileSync(path, 'utf8'));
+    return JSON.parse(readFileSync(resolveRepoPath(relPath), 'utf8'));
   } catch (e) {
-    errors.push(path + ': invalid JSON (' + String(e.message).split('\n')[0] + ')');
+    errors.push(relPath + ': invalid JSON (' + String(e.message).split('\n')[0] + ')');
     return null;
   }
 }
 
-/* 1) Eager files - fetched on every visit by js/data.js */
+/* 1) Eager files - fetched on every visit by data.ts */
 const EAGER = [
   'data/exams.json',
   'data/mock_tests.json',
@@ -43,7 +58,7 @@ const EAGER = [
   'data/general-cuet.json'
 ];
 for (const file of EAGER) {
-  if (!existsSync(file)) { errors.push('missing eager file: ' + file); continue; }
+  if (!existsSync(resolveRepoPath(file))) { errors.push('missing eager file: ' + file); continue; }
   const j = readJSON(file);
   if (!j) continue;
   if (file === 'data/exams.json' && !Array.isArray(j.exams))
@@ -52,7 +67,7 @@ for (const file of EAGER) {
     errors.push('data/mock_tests.json: missing "tests" array');
 }
 
-/* 2) Manifest + shards (ym.file already carries the data/banks/ prefix) */
+/* 2) Manifest + shards (ym.file carries the public data/banks/ prefix) */
 const man = readJSON('data/banks/index.json');
 if (man) {
   const byExam = {};
@@ -66,7 +81,7 @@ if (man) {
       manifestTotal += ym.questions || 0;
 
       if (!ym.file) { errors.push(exam + ' ' + year + ': manifest entry has no shard file'); continue; }
-      if (!existsSync(ym.file)) { errors.push(exam + ' ' + year + ': shard missing (' + ym.file + ')'); continue; }
+      if (!existsSync(resolveRepoPath(ym.file))) { errors.push(exam + ' ' + year + ': shard missing (' + ym.file + ')'); continue; }
       const shard = readJSON(ym.file);
       if (!shard) continue;
 

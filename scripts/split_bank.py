@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Maxelit - split_bank.py
+"""Tilexam - split_bank.py
 
-Splits the large root-level source banks (schema v2) into
-per-exam-year chunk files under ``data/banks/`` plus an ``index.json``
-manifest that js/data.js understands:
+Splits the large source banks (schema v2) into per-exam-year chunk files
+plus an ``index.json`` manifest that frontend/src/data.ts understands:
 
-    data/banks/<exam-slug>/<year>.json   -> {schema, questions: {exam: {year: [papers]}}}
-    data/banks/index.json                -> manifest with exams / years / papers / chapters
+    frontend/data/banks/<exam-slug>/<year>.json -> {schema, questions: {exam: {year: [papers]}}}
+    frontend/data/banks/index.json              -> manifest with exams / years / papers / chapters
 
 Sources are merged: ``jee_questions.json`` (JEE Main, JEE Advanced) and
 ``NEET_questions.json`` (NEET) share the same schema v2 shape, so every
 exam in either file lands in the manifest and on the site. Only the years
 a student actually opens are fetched by the site, so the initial page load
 stays small no matter how large the source banks are.
+
+The manifest keeps the PUBLIC URL path ("data/banks/...") in its ``file``
+keys - the Pages site serves frontend/ as its root, so /data/banks/<f>
+resolves to frontend/data/banks/<f> on disk. Disk readers
+(scripts/turso/upload.mjs, scripts/ci/check-bank.mjs) resolve that prefix
+automatically.
 
 Run locally:  python3 scripts/split_bank.py
 On GitHub:    the "Generate question bank chunks" workflow runs it on every
@@ -25,11 +30,27 @@ import sys
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SOURCES = [
+
+# Source banks live under data/ on main; jee_questions.json's canonical copy
+# is fetched from the orphan data-source branch by generate-banks.yml. The
+# root level stays as a fallback for checkouts that predate the restructure.
+_SOURCE_CANDIDATES = [
+    os.path.join(ROOT, "data", "jee_questions.json"),
     os.path.join(ROOT, "jee_questions.json"),
+    os.path.join(ROOT, "data", "NEET_questions.json"),
     os.path.join(ROOT, "NEET_questions.json"),
 ]
-BANKS_DIR = os.path.join(ROOT, "data", "banks")
+SOURCES = []
+_seen = set()
+for _cand in _SOURCE_CANDIDATES:
+    _base = os.path.basename(_cand)
+    if _base in _seen:
+        continue
+    _seen.add(_base)
+    SOURCES.append(_cand)
+
+# Generated shards are SERVED, so they live under frontend/ (the Pages root).
+BANKS_DIR = os.path.join(ROOT, "frontend", "data", "banks")
 
 
 def slugify(text):
@@ -129,8 +150,9 @@ def main():
                 })
                 manifest["papers"][paper.get("id")] = {"exam": exam, "year": str(year)}
 
+            # Public URL path (the site serves frontend/ as its root).
             rel_path = "data/banks/{}/{}.json".format(exam_slug, year)
-            abs_path = os.path.join(ROOT, *rel_path.split("/"))
+            abs_path = os.path.join(BANKS_DIR, exam_slug, "{}.json".format(year))
             os.makedirs(os.path.dirname(abs_path), exist_ok=True)
 
             payload = {

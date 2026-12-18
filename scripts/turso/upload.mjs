@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-/* Maxelit - Turso bulk importer
+/* Tilexam - Turso bulk importer
    ----------------------------------------------------------------------------
-   Uploads the whole question corpus (data/banks/**.json + data/general-*.json)
-   into a Turso (libSQL) database so the site can serve banks from it
-   (js/turso.js reads it back over SQL-over-HTTP with static-shard fallback).
+   Uploads the whole question corpus (frontend/data/banks/**.json +
+   frontend/data/general-*.json) into a Turso (libSQL) database so the Mini
+   App feed (backend/telegram) and the site's Turso read path can serve banks
+   from it with static-shard fallback.
 
    Zero dependencies - uses Node 18+ global fetch against POST /v2/pipeline.
 
    Setup:
-     turso db create maxelit
-     turso db tokens create maxelit          # WRITE token for this script
-     export TURSO_DATABASE_URL=$(turso db show maxelit --http-url)
+     turso db create tilexam
+     turso db tokens create tilexam          # WRITE token for this script
+     export TURSO_DATABASE_URL=$(turso db show tilexam --http-url)
      export TURSO_AUTH_TOKEN=<write token>
 
    Usage (from the repo root):
@@ -21,17 +22,37 @@
      node scripts/turso/upload.mjs --wipe          # clear tables first
      node scripts/turso/upload.mjs --batch 150     # statements per HTTP call
 
-   Idempotent: papers/questions are upserted (INSERT OR REPLACE keyed by
-   (exam, paper_id) and question uid), so re-running after a corpus refresh
-   simply updates changed questions and leaves user data untouched. */
+   Manifest shard paths are PUBLIC URL paths ("data/banks/...") - on disk the
+   shards live under frontend/data/banks; resolveRepoPath() handles both the
+   pre- and post-restructure layouts. Idempotent: papers/questions are
+   upserted (INSERT OR REPLACE keyed by (exam, paper_id) and question uid),
+   so re-running after a corpus refresh simply updates changed questions and
+   leaves user data untouched. */
 
 'use strict';
 
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+
+/* Resolve a public URL path ("data/banks/x.json") to its repo path. The
+   restructure moved served data under frontend/, so try that prefix first,
+   then fall back to the legacy flat layout. */
+function resolveRepoPath(rel) {
+  const direct = path.join(ROOT, rel);
+  if (existsSync(direct)) return direct;
+  const underFrontend = path.join(ROOT, 'frontend', rel);
+  if (existsSync(underFrontend)) return underFrontend;
+  return direct;
+}
+
+function dataDir() {
+  const fe = path.join(ROOT, 'frontend', 'data');
+  if (existsSync(fe)) return fe;
+  return path.join(ROOT, 'data');
+}
 
 /* ---------- CLI ---------- */
 const argv = process.argv.slice(2);
@@ -57,13 +78,13 @@ const TOKEN = (process.env.TURSO_AUTH_TOKEN || '').trim();
 
 if (!opts.dryRun && (!DB_URL || !TOKEN)) {
   console.error('Missing TURSO_DATABASE_URL / TURSO_AUTH_TOKEN environment variables.');
-  console.error('  turso db show maxelit --http-url   -> TURSO_DATABASE_URL');
-  console.error('  turso db tokens create maxelit     -> TURSO_AUTH_TOKEN (write token)');
+  console.error('  turso db show tilexam --http-url   -> TURSO_DATABASE_URL');
+  console.error('  turso db tokens create tilexam     -> TURSO_AUTH_TOKEN (write token)');
   console.error('(or run --dry-run, which needs no credentials)');
   process.exit(1);
 }
 
-/* ---------- wire protocol (same shape as js/turso.js) ---------- */
+/* ---------- wire protocol (same shape as frontend/src/turso.ts) ---------- */
 function encodeArg(v) {
   if (v === null || v === undefined) return { type: 'null', value: null };
   if (typeof v === 'number') {
@@ -165,22 +186,23 @@ const SCHEMA = [
 /* ---------- corpus collection ---------- */
 function collectPapers() {
   const out = [];
-  const manifest = JSON.parse(readFileSync(path.join(ROOT, 'data', 'banks', 'index.json'), 'utf8'));
+  const manifestPath = resolveRepoPath(path.join('data', 'banks', 'index.json'));
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   for (const [exam, years] of Object.entries(manifest.years || {})) {
     if (opts.exam && exam !== opts.exam) continue;
     for (const [year, ym] of Object.entries(years)) {
       if (opts.year && String(year) !== String(opts.year)) continue;
-      const file = path.join(ROOT, ym.file);
+      const file = resolveRepoPath(ym.file);
       const data = JSON.parse(readFileSync(file, 'utf8'));
       const papers = (((data.questions || {})[exam] || {})[year]) || [];
       papers.forEach(paper => out.push({ exam, year: String(year), paper, from: ym.file }));
     }
   }
   // eager general banks (SSC CGL, IBPS PO, ...) - same bank-file shape
-  const dataDir = path.join(ROOT, 'data');
-  for (const f of readdirSync(dataDir).sort()) {
+  const dir = dataDir();
+  for (const f of readdirSync(dir).sort()) {
     if (!f.startsWith('general-') || !f.endsWith('.json')) continue;
-    const data = JSON.parse(readFileSync(path.join(dataDir, f), 'utf8'));
+    const data = JSON.parse(readFileSync(path.join(dir, f), 'utf8'));
     for (const [exam, years] of Object.entries(data.questions || {})) {
       if (opts.exam && exam !== opts.exam) continue;
       for (const [year, papers] of Object.entries(years)) {
@@ -224,7 +246,7 @@ function paperStatements(exam, year, paper) {
 /* ---------- main ---------- */
 async function main() {
   const t0 = Date.now();
-  console.log('Maxelit -> Turso importer');
+  console.log('Tilexam -> Turso importer');
   console.log('  database : ' + (opts.dryRun ? '(dry run - nothing sent)' : DB_URL));
   if (opts.exam) console.log('  exam     : ' + opts.exam);
   if (opts.year) console.log('  year     : ' + opts.year);
@@ -274,9 +296,9 @@ async function main() {
   console.log('  DB totals: ' + verify.rows[0][0] + ' papers, ' + Number(verify.rows[0][1]).toLocaleString() + ' questions');
   console.log('');
   console.log('Next steps:');
-  console.log('  1. turso db tokens create maxelit --read-only   # browser (read-only) token');
-  console.log('  2. put url + readToken in js/turso-config.js and set enabled: true');
-  console.log('  3. deploy - data.js now serves year banks from this DB with static fallback');
+  console.log('  1. turso db tokens create tilexam --read-only     # browser (read-only) token');
+  console.log('  2. put url + readToken in frontend/src/turso-config.ts and set enabled: true');
+  console.log('  3. deploy - data.ts now serves year banks from this DB with static fallback');
 }
 
 main().catch(err => {
