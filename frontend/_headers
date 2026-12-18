@@ -1,0 +1,20 @@
+# Cloudflare Pages cache policy (GitHub Pages ignores this file - harmless).
+#
+# frontend/data/banks shards are versioned by the bank fingerprint in
+# frontend/src/data.ts (mx_data_version -> purgeVolatile), and file names can
+# be rewritten by the generator, so moderate lifetimes are safe. Code files
+# change together with the HTML that references them - keep their cache
+# short-ish (dist/ is generated from frontend/src/ by the build command).
+# Vendored libraries (KaTeX, fonts) rarely change - cache them for a week.
+
+/data/banks/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
+/dist/*
+  Cache-Control: public, max-age=14400
+
+/css/*
+  Cache-Control: public, max-age=14400
+
+/vendor/*
+  Cache-Control: public, max-age=604800
