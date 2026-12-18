@@ -8,11 +8,16 @@ that four-line block with a single
     <link rel="stylesheet" href="vendor/fonts/fonts.css">
 
 served from our own origin, pairing with the woff2 files written by
-scripts/vendor_fonts.py - same zero-third-party policy as vendor/katex.
+scripts/vendor_fonts.py - same zero-third-party policy as
+frontend/vendor/katex.
 
 404.html never loaded webfonts but styles its numeral with 'Manrope'; it gets
-the self-hosted link too (absolute /maxelit/ path because GitHub serves the
-404 page from arbitrary URL depths).
+the self-hosted link too (absolute /vendor/fonts path because the Pages host
+serves the 404 page from arbitrary URL depths).
+
+Pages live under frontend/ (the Pages output dir); the legacy flat layout
+(*.html at the repo root) is still accepted so the script works both before
+and after scripts/restructure.mjs.
 
 Idempotent: pages already carrying the self-hosted link are left untouched.
 Runs in CI via .github/workflows/vendor-fonts.yml.
@@ -28,10 +33,11 @@ GF_BLOCK = re.compile(
     re.ASCII)
 
 LOCAL_LINK = '<link rel="stylesheet" href="vendor/fonts/fonts.css">\n'
-LOCAL_LINK_404 = '<link rel="stylesheet" href="/maxelit/vendor/fonts/fonts.css">\n'
+LOCAL_LINK_404 = '<link rel="stylesheet" href="/vendor/fonts/fonts.css">\n'
 
 changed, skipped = [], []
-for path in sorted(glob.glob('*.html')):
+pages = sorted(glob.glob('frontend/*.html')) or sorted(glob.glob('*.html'))
+for path in pages:
     with open(path, encoding='utf-8') as f:
         html = f.read()
     if 'vendor/fonts/fonts.css' in html:
@@ -43,8 +49,8 @@ for path in sorted(glob.glob('*.html')):
         note = 'swapped CDN block'
     elif '/css/style.css' in html:
         html2 = html.replace(
-            '<link rel="stylesheet" href="/maxelit/css/style.css">',
-            LOCAL_LINK_404 + '<link rel="stylesheet" href="/maxelit/css/style.css">', 1)
+            '<link rel="stylesheet" href="/css/style.css">',
+            LOCAL_LINK_404 + '<link rel="stylesheet" href="/css/style.css">', 1)
         note = 'added link (404)'
     if not html2 or html2 == html:
         skipped.append(path + ' (no match!)')

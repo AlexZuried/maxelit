@@ -1,12 +1,13 @@
-/* Corpus render test - CI gate (P2-a) + Turso layer gate (Phase 2).
-   Part 1 renders every text field of all 21,906 questions through js/math.js
-   in Node (global.katex + module.exports) and fails the build when rendering
-   quality regresses:
+/* Corpus render test - CI gate (P2-a) + Turso layer gate (Phase 2). Tilexam.
+   Part 1 renders every text field of the whole question bank through the math
+   renderer (frontend/src/math.ts, built to frontend/dist/math.js) in Node
+   (global.katex + module.exports) and fails the build when rendering quality
+   regresses:
 
      - any `katex-error` span in output        (KaTeX could not parse)
      - any `textbackslash` leak in output      (escape corruption class)
      - a bare `\frac{` printed literally       (run-detection miss)
-     - MX fallback count > 25                  (math.js bailed out of KaTeX)
+     - MX fallback count > 25                  (math.ts bailed out of KaTeX)
 
    Baseline: 0 katex-errors, 0 textbackslash, 0 new bare-frac, fallbacks <= 25.
    Two bare-frac leaks exist in the source data today (run-detection corner
@@ -14,18 +15,24 @@
    listed in KNOWN_BARE_FRAC below - the gate fails only on leaks whose uid
    is NOT in that list. Fix them and remove them from the baseline.
 
-   Part 2 gates the Turso (libSQL) data layer (js/turso.js, data.js wiring,
-   scripts/turso/upload.mjs):
+   Part 2 gates the Turso (libSQL) data layer (frontend/src/turso.ts, data.ts
+   wiring, scripts/turso/upload.mjs):
 
-     - node --check on every js/*.js and scripts/turso/*.mjs   (syntax)
-     - js/turso.js unit tests against a mocked /v2/pipeline    (client logic)
+     - node --check on frontend/dist/*.js (built) + scripts/turso/*.mjs
+     - frontend/dist/turso.js unit tests against a mocked /v2/pipeline
      - importer --dry-run collects exactly the papers/questions
-       present in data/banks + data/general-*.json             (data sync)
-     - every page loading js/data.js also loads turso-config.js
-       and turso.js                                            (page coverage)
-     - data.js contains the DB-first + static-fallback contract (wiring)
+       present in frontend/data/banks + frontend/data/general-*.json
+     - every page loading dist/data.js also loads dist/turso-config.js
+       and dist/turso.js                                      (page coverage)
+     - data.ts contains the DB-first + static-fallback contract (wiring)
 
-   Usage: node scripts/corpus-test/test.js            (from repo root)
+   DUAL LAYOUT: resolves the restructured tree (frontend/src -> frontend/dist,
+   frontend/data/banks, frontend/*.html) first and falls back to the legacy
+   flat layout (js/*.js, data/banks, root *.html), so the gate works both
+   before and after `node scripts/restructure.mjs`.
+
+   Usage: npm run build    (esbuild frontend/src/*.ts --outdir=frontend/dist)
+          node scripts/corpus-test/test.js            (from repo root)
    Exit 0 = pass, exit 1 = regression. */
 
 'use strict';
@@ -34,11 +41,37 @@ const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-global.katex = require('katex');
-const MXMath = require(path.join(__dirname, '..', '..', 'js', 'math.js'));
-
 const ROOT = path.join(__dirname, '..', '..');
-const BANKS_DIR = path.join(ROOT, 'data', 'banks');
+
+/* Dual-layout resolution: prefer the restructured frontend/ tree, fall back
+   to the legacy flat layout. */
+function pick() {
+  for (let i = 0; i < arguments.length; i++) {
+    if (fs.existsSync(arguments[i])) return arguments[i];
+  }
+  return null;
+}
+
+const DIST_DIR = path.join(ROOT, 'frontend', 'dist');
+const MATH_JS = pick(path.join(DIST_DIR, 'math.js'), path.join(ROOT, 'js', 'math.js'));
+const TURSO_JS = pick(path.join(DIST_DIR, 'turso.js'), path.join(ROOT, 'js', 'turso.js'));
+const DATA_SRC = pick(path.join(ROOT, 'frontend', 'src', 'data.ts'), path.join(ROOT, 'js', 'data.js'));
+const BANKS_DIR = pick(path.join(ROOT, 'frontend', 'data', 'banks'), path.join(ROOT, 'data', 'banks'));
+const GENERAL_DIR = pick(path.join(ROOT, 'frontend', 'data'), path.join(ROOT, 'data'));
+
+if (!MATH_JS || !TURSO_JS) {
+  console.error('frontend/dist/*.js not found (and legacy js/ is gone).');
+  console.error('Build first: npm run build   (esbuild frontend/src/*.ts --outdir=frontend/dist)');
+  process.exit(1);
+}
+if (!DATA_SRC || !BANKS_DIR || !GENERAL_DIR) {
+  console.error('bank data not found (expected frontend/data/banks or legacy data/banks)');
+  process.exit(1);
+}
+
+global.katex = require('katex');
+const MXMath = require(MATH_JS);
+
 const GATES = { maxFallbacks: 25 };
 /* uids whose bare-\frac leak is accepted until the run-detection heuristic
    gets its own corpus-validated fix. Any new leaking uid fails the gate. */
@@ -139,14 +172,19 @@ function check(name, ok, detail) {
   return !!ok;
 }
 
-/* ---------- 1. syntax gate: node --check on every browser + node script ---------- */
+/* ---------- 1. syntax gate: node --check on built + node scripts ---------- */
 let syntaxFiles = 0;
 const syntaxFails = [];
-for (const rel of fs.readdirSync(path.join(ROOT, 'js')).sort()) {
-  if (!rel.endsWith('.js')) continue;
-  syntaxFiles++;
-  const r = spawnSync(process.execPath, ['--check', path.join(ROOT, 'js', rel)], { encoding: 'utf8' });
-  if (r.status !== 0) syntaxFails.push('js/' + rel + ': ' + String(r.stderr).split('\n')[0]);
+const syntaxDirs = [];
+if (fs.existsSync(DIST_DIR)) syntaxDirs.push([DIST_DIR, 'frontend/dist']);
+if (fs.existsSync(path.join(ROOT, 'js'))) syntaxDirs.push([path.join(ROOT, 'js'), 'js']);
+for (const [dir, label] of syntaxDirs) {
+  for (const rel of fs.readdirSync(dir).sort()) {
+    if (!rel.endsWith('.js')) continue;
+    syntaxFiles++;
+    const r = spawnSync(process.execPath, ['--check', path.join(dir, rel)], { encoding: 'utf8' });
+    if (r.status !== 0) syntaxFails.push(label + '/' + rel + ': ' + String(r.stderr).split('\n')[0]);
+  }
 }
 for (const rel of fs.readdirSync(path.join(ROOT, 'scripts', 'turso')).sort()) {
   if (!rel.endsWith('.mjs')) continue;
@@ -156,14 +194,15 @@ for (const rel of fs.readdirSync(path.join(ROOT, 'scripts', 'turso')).sort()) {
 }
 
 /* ---------- 2. client unit tests against a mocked /v2/pipeline ---------- */
-/* Build a minimal browser-ish global surface, then require js/turso.js. */
+/* Build a minimal browser-ish global surface, then require the built
+   frontend/dist/turso.js (legacy js/turso.js pre-restructure). */
 const sessStore = new Map();
 global.window = global.window || {};
 global.window.MX = global.window.MX || {};
 global.window.MX.slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 /* Browser truth: bare `MX` and `window.MX` are one binding. In Node they are
-   not - js/math.js already created global.MX above, so alias it to window.MX
-   before turso.js loads, exactly like the browser would. */
+   not - the math module already created global.MX above, so alias it to
+   window.MX before turso.js loads, exactly like the browser would. */
 global.MX = global.window.MX;
 global.window.MX_TURSO_CONFIG = { enabled: false, url: '', readToken: '' };
 global.sessionStorage = {
@@ -208,7 +247,7 @@ function stubFetch() {
 }
 stubFetch();
 
-require(path.join(ROOT, 'js', 'turso.js')); // IIFE - exports via window.MX.Turso
+require(TURSO_JS); // IIFE - exports via window.MX.Turso
 const Turso = global.window.MX.Turso;
 
 async function unitTests() {
@@ -353,7 +392,7 @@ async function unitTests() {
 /* ---------- 3. importer dry-run must collect exactly what the data holds ---------- */
 function walkGeneral() {
   let papers = 0, qs = 0;
-  const dir = path.join(ROOT, 'data');
+  const dir = GENERAL_DIR;
   for (const f of fs.readdirSync(dir).sort()) {
     if (!f.startsWith('general-') || !f.endsWith('.json')) continue;
     const data = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
@@ -392,23 +431,31 @@ function importerGate() {
   return { expPapers, expQuestions, gotPapers, gotQuestions, ok: true };
 }
 
-/* ---------- 4. page coverage: data.js pages must ship the Turso layer ---------- */
+/* ---------- 4. page coverage: data pages must ship the Turso layer ---------- */
 function pageCoverage() {
   let withData = 0, ok = 0;
-  for (const f of fs.readdirSync(ROOT).sort()) {
-    if (!f.endsWith('.html')) continue;
-    const html = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    if (html.indexOf('js/data.js') < 0) continue;
-    withData++;
-    if (html.indexOf('js/turso-config.js') >= 0 && html.indexOf('js/turso.js') >= 0) ok++;
-    else failures.push('page coverage: ' + f + ' loads js/data.js without js/turso.js + js/turso-config.js');
+  const pageDirs = [];
+  if (fs.existsSync(path.join(ROOT, 'frontend'))) pageDirs.push([path.join(ROOT, 'frontend'), 'frontend']);
+  pageDirs.push([ROOT, 'root']);
+  for (const [dir, label] of pageDirs) {
+    for (const f of fs.readdirSync(dir).sort()) {
+      if (!f.endsWith('.html')) continue;
+      const html = fs.readFileSync(path.join(dir, f), 'utf8');
+      const usesData = html.indexOf('dist/data.js') >= 0 || html.indexOf('js/data.js') >= 0;
+      if (!usesData) continue;
+      withData++;
+      const hasCfg = html.indexOf('dist/turso-config.js') >= 0 || html.indexOf('js/turso-config.js') >= 0;
+      const hasTurso = html.indexOf('dist/turso.js') >= 0 || html.indexOf('js/turso.js') >= 0;
+      if (hasCfg && hasTurso) ok++;
+      else failures.push('page coverage: ' + label + '/' + f + ' loads data without turso.js + turso-config.js');
+    }
   }
   return { withData, ok };
 }
 
-/* ---------- 5. data.js wiring contract ---------- */
+/* ---------- 5. data wiring contract ---------- */
 function wiringGate() {
-  const src = fs.readFileSync(path.join(ROOT, 'js', 'data.js'), 'utf8');
+  const src = fs.readFileSync(DATA_SRC, 'utf8');
   const required = [
     'MX.Turso.fetchYearBank',                 // DB-first read path
     'tursoSourceFor',                         // file -> (exam, year) mapping
@@ -416,7 +463,7 @@ function wiringGate() {
     'loadYearFromDb'                          // DB-only years (admin publishes)
   ];
   const missing = required.filter(s => src.indexOf(s) < 0);
-  missing.forEach(s => failures.push('data.js wiring: missing contract string "' + s + '"'));
+  missing.forEach(s => failures.push('data wiring: missing contract string "' + s + '"'));
   return { missing };
 }
 
@@ -435,10 +482,10 @@ function wiringGate() {
     : 'MISMATCH - see failures'));
 
   const pg = pageCoverage();
-  console.log('  page coverage         : ' + pg.ok + '/' + pg.withData + ' pages load turso-config.js + turso.js alongside data.js');
+  console.log('  page coverage         : ' + pg.ok + '/' + pg.withData + ' pages load turso-config + turso alongside data');
 
   const wire = wiringGate();
-  console.log('  data.js wiring        : ' + (wire.missing.length ? 'MISSING contract strings' : 'DB-first + static fallback contract present'));
+  console.log('  data wiring           : ' + (wire.missing.length ? 'MISSING contract strings' : 'DB-first + static fallback contract present'));
 
   if (failures.length) {
     console.error('');

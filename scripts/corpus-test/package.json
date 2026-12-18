@@ -1,8 +1,8 @@
 {
-  "name": "maxelit-corpus-test",
+  "name": "tilexam-corpus-test",
   "version": "1.0.0",
   "private": true,
-  "description": "CI corpus render test for js/math.js over data/banks",
+  "description": "CI corpus render test for frontend/src/math.ts (built dist) over frontend/data/banks",
   "dependencies": {
     "katex": "0.16.11"
   },
