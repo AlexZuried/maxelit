@@ -151,6 +151,9 @@
 
 /* ---------- 15. Browse layout (PYQ / filters) ---------- */
 .browse-layout { display: grid; grid-template-columns: 268px 1fr; gap: 26px; align-items: start; }
+/* grid tracks must be allowed to shrink below content min-width, or one wide
+   child (e.g. a nowrap badge) inflates BOTH columns and causes page overflow */
+.browse-layout > * { min-width: 0; }
 .filters { position: sticky; top: calc(var(--header-h) + 12px); }
 .filters .panel { padding: 20px; }
 .search-box { position: relative; }
@@ -408,6 +411,9 @@
   .container { width: calc(100% - 32px); }
   .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .form-grid { grid-template-columns: 1fr; }
+  /* nowrap badges (long subject lists) cannot wrap and force min-content
+     width past the viewport - let pill text wrap on phones */
+  .badge { white-space: normal; }
   /* the 2-col filter grid from the 1080px block is cramped on phones */
   .filters .panel { grid-template-columns: 1fr; }
   .filters .filter-group { margin-bottom: 10px; }

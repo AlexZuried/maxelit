@@ -2,7 +2,7 @@
 
 A modern, fully responsive **educational platform for competitive exam preparation and MCQ practice**, built with pure HTML, CSS and JavaScript — no frameworks, no build step, no dependencies. Deployable to GitHub Pages in one click.
 
-Maxelit covers **SSC CGL, IBPS PO, RRB NTPC, UPSC CSE Prelims, CUET (UG), JEE Main and JEE Advanced** — 21,900+ real previous-year JEE questions (2002–2026 / 1978–2026) plus curated practice sets for the general exams — with real negative marking, timed mock tests and honest performance analytics.
+Maxelit covers **SSC CGL, IBPS PO, RRB NTPC, UPSC CSE Prelims, CUET (UG), JEE Main, JEE Advanced and NEET** — 31,342+ real previous-year questions (JEE Main 2002–2026, JEE Advanced 1978–2026, NEET/AIPMT 1988–2026) plus curated practice sets for the general exams — with real negative marking, timed mock tests and honest performance analytics.
 
 > Maxelit is an independent, original platform. It is inspired by the *functionality* of modern exam-prep sites but uses its own design system, branding and content.
 
@@ -15,7 +15,7 @@ Maxelit covers **SSC CGL, IBPS PO, RRB NTPC, UPSC CSE Prelims, CUET (UG), JEE Ma
 - **Interactive MCQ engine** — four options, instant answer verification, step-by-step explanations and a live score bar with accuracy tracking. Supports single-correct, multi-correct, numerical and self-assessed question types.
 - **Timed mock tests** — countdown timer with warning state, question palette (answered / marked / current), mark for review, auto-submit on timeout, resume-after-refresh and a detailed result analysis with per-subject breakdown.
 - **Daily practice challenge** — a deterministic 5-question set per day across all exams, with streak tracking and a last-7-days strip.
-- **Previous-year papers browser** — papers grouped by exam and year (all 281 JEE papers listed from metadata alone), plus full-text search with filters for exam, year, subject, topic and difficulty.
+- **Previous-year papers browser** — papers grouped by exam and year (all 332 previous-year papers — 281 JEE + 51 NEET — listed from metadata alone), plus full-text search with filters for exam, year, subject, topic and difficulty.
 - **Student dashboard** — accuracy donut, 14-day activity trend, subject-wise accuracy bars, weak-chapter detection, mock score history and recent activity.
 - **Bookmarks** — star any question and revisit it in a dedicated revision list (also practisable as a set).
 - **Keyboard shortcuts** — `1–4` / `A–D` to answer, `←` / `→` to navigate while practicing.
@@ -50,12 +50,12 @@ If you use a custom domain, update the canonical URLs in the `<head>` of each HT
 
 ## The question bank: two-tier loading
 
-The JEE bank (`jee_questions.json`, ~64 MB, 21,906 questions) is far too large to load on every visit, so the site uses a two-tier system:
+The JEE bank (`jee_questions.json`, ~64 MB, 21,906 questions) and the NEET bank (`NEET_questions.json`, ~20 MB, 9,436 questions) are far too large to load on every visit, so the site uses a two-tier system:
 
 - **Tier 1 (eager):** five small curated banks (`data/general-*.json`, ~90 questions total for SSC CGL, IBPS PO, RRB NTPC, UPSC and CUET) load on every visit, together with `data/exams.json` and `data/mock_tests.json`.
-- **Tier 2 (lazy):** `scripts/split_bank.py` splits `jee_questions.json` into per-exam-year chunk files under `data/banks/` (e.g. `data/banks/jee-main/2026.json`) plus a `data/banks/index.json` manifest. The site fetches the manifest up front (a few hundred KB) and only downloads a year's chunk when a student actually opens that year — a practice session, a paper browse or a mock test.
+- **Tier 2 (lazy):** `scripts/split_bank.py` splits `jee_questions.json` and `NEET_questions.json` into per-exam-year chunk files under `data/banks/` (e.g. `data/banks/jee-main/2026.json`, `data/banks/neet/1988.json`) plus a `data/banks/index.json` manifest. The site fetches the manifest up front (a few hundred KB) and only downloads a year's chunk when a student actually opens that year — a practice session, a paper browse or a mock test.
 
-The split is run automatically by the **Generate question bank chunks** GitHub Action (`.github/workflows/generate-banks.yml`) whenever `jee_questions.json`, the script or the workflow changes, and the generated `data/banks/` tree is committed back to `main`. To regenerate manually:
+The split is run automatically by the **Generate question bank chunks** GitHub Action (`.github/workflows/generate-banks.yml`) whenever a source bank (`jee_questions.json` / `NEET_questions.json`), the script or the workflow changes, and the generated `data/banks/` tree is committed back to `main`. To regenerate manually:
 
 ```bash
 python3 scripts/split_bank.py
@@ -63,13 +63,9 @@ python3 scripts/split_bank.py
 
 Answer recovery: for previous-year questions whose source data has no explicit answer key, the loader safely infers answers from the solution wording (an explicit "option (B)" mention or an unambiguous numeric match against exactly one option). Anything ambiguous stays self-assessed — nothing is guessed.
 
-## Demo accounts
+## Admin access (owner bootstrap)
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `admin@maxelit.com` | `Admin@123` |
-
-The admin account is seeded automatically the first time the site runs in a browser. Register normally to create student accounts. **Change or remove the seed before using this in production** (see `js/auth.js`).
+There is no public demo account. The admin account is created by a hidden, owner-only bootstrap: the site owner opens `login.html#bootstrap` once on their own device, which seeds the built-in admin account (`admin@maxelit.com`, credentials defined in `js/auth.js` — **change them before using this in production**). Everyone else registers normally as a student, and the bootstrap URL is never advertised in the UI.
 
 > Authentication, bookmarks and analytics are intentionally front-end only (localStorage) to keep the project deployable anywhere as a static site. For production, back the same interfaces in `js/auth.js` with a real authentication service and database.
 
@@ -111,9 +107,10 @@ The admin account is seeded automatically the first time the site runs in a brow
 │   ├── mock_tests.json         # Mock test definitions
 │   └── banks/                  # GENERATED by scripts/split_bank.py (see above)
 ├── scripts/
-│   └── split_bank.py           # jee_questions.json -> data/banks/* + index.json
+│   └── split_bank.py           # jee_questions.json + NEET_questions.json -> data/banks/* + index.json
 ├── .github/workflows/generate-banks.yml   # Auto-runs the split script on push
-├── jee_questions.json          # Source JEE bank (21,906 questions, schema v2)
+├── jee_questions.json          # Source JEE bank (21,906 questions, schema v2; canonical copy lives on the data-source branch)
+├── NEET_questions.json         # Source NEET bank (9,436 questions, schema v2)
 ├── favicon.svg / robots.txt / sitemap.xml / LICENSE / .gitignore
 ```
 
@@ -186,7 +183,6 @@ Dark mode is a token override on `[data-theme="dark"]`, toggled from the header 
 
 ## Roadmap
 
-- KaTeX rendering for LaTeX question text
 - Hindi and other language variants
 - Real backend (auth + database) behind the existing `Auth`/`UserData` interfaces
 - Import/export of bookmark lists and custom banks (JSON download/upload)
