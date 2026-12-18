@@ -1,2 +1,20 @@
 {
-  "name": "maxelit",  "private": true,  "description": "Maxelit web frontend (Cloudflare Pages, static) + Telegram serverless bot backend (tgcloud/ folder, deployed with @tgcloud/cli).",  "scripts": {    "tg:login": "tgcloud login",    "tg:status": "tgcloud status",    "tg:diff": "tgcloud diff",    "tg:push": "tgcloud push",    "tg:migrate": "tgcloud migrate",    "tg:run": "tgcloud run"  },  "devDependencies": {    "@tgcloud/cli": "^0.3.0"  }}
+  "name": "tilexam",
+  "private": true,
+  "description": "Tilexam web frontend (Cloudflare Pages, static; TypeScript sources compiled with esbuild) + Telegram serverless bot backend (backend/telegram, deployed with @tgcloud/cli).",
+  "scripts": {
+    "build": "esbuild frontend/src/*.ts --outdir=frontend/dist",
+    "check": "tsc --noEmit -p tsconfig.json",
+    "tg:login": "cd backend/telegram && tgcloud login",
+    "tg:status": "cd backend/telegram && tgcloud status",
+    "tg:diff": "cd backend/telegram && tgcloud diff",
+    "tg:push": "cd backend/telegram && tgcloud push",
+    "tg:migrate": "cd backend/telegram && tgcloud migrate",
+    "tg:run": "cd backend/telegram && tgcloud run"
+  },
+  "devDependencies": {
+    "@tgcloud/cli": "^0.3.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}
