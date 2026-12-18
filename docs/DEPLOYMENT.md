@@ -2,7 +2,7 @@
 
 Two surfaces are planned: **Cloudflare Pages** for the web frontend (this
 repo, static) and **Telegram serverless** for the bot/Mini App backend
-(see `docs/TELEGRAM-SERVERLESS.md`). This doc covers the web side and the
+(see `docs/telegram.md`). This doc covers the web side and the
 repo housekeeping that unblocks it.
 
 ## 1. Cloudflare Pages (frontend only)
@@ -51,10 +51,10 @@ original corpus inputs; the runtime reads the generated shards instead.
   cap. Bank regeneration is unchanged: push a new dump to `data-source`,
   run *Generate question bank chunks*.
 
-- **`NEET_questions.json` (~20 MiB)** — removed from `main` (unreferenced by
-  any code, workflow or page; NEET has no bank shards). If NEET support is
-  ever built, shard it into `data/banks/neet/` the way JEE is handled and
-  serve it the same way. The file remains recoverable from git history.
+- **`NEET_questions.json` (~20 MiB)** — stays on `main` (under the 25 MiB cap).
+  Its shards live in `data/banks/neet/` and it is listed in
+  `data/banks/index.json` `sources` as the input NEET shards are regenerated
+  from, so removing it would break future bank regeneration for NEET.
 
 ## 3. Status checks to require (branch protection)
 
@@ -68,7 +68,7 @@ Once set, protect `main` and require these checks (both exist in `ci.yml`):
 ## 4. Turso (questions + later user data)
 
 Current state: optional read-side source with static-shard fallback
-(`docs/TURSO.md`). Bulk import is zero-dependency:
+(`docs/turso.md`). Bulk import is zero-dependency:
 
 ```bash
 export TURSO_DATABASE_URL=$(turso db show maxelit --http-url)
@@ -77,7 +77,7 @@ node scripts/turso/upload.mjs --schema-only   # tables + indexes
 node scripts/turso/upload.mjs                 # full corpus upsert (idempotent)
 ```
 
-When the Telegram/web backends land (see `docs/TELEGRAM-SERVERLESS.md`), the
+When the Telegram/web backends land (see `docs/telegram.md`), the
 same database gains the user tables; keep one read-only token in the browser
 config and write tokens server-side only.
 
