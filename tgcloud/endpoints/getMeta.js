@@ -1,0 +1,7 @@
+/* getMeta - per-exam question counts for the Mini App tab badges.   Called by tg.html with Telegram.WebApp.Serverless.call('getMeta').   Platform-verified initData only (see getQuestions.js).
+   Input:  {}    Output: { ok, user: { name }, exams: { 'JEE Main': n, 'JEE Advanced': n, 'NEET': n } } */
+import { EndpointError } from 'sdk';import { configured, pipeline, q } from '../lib/turso.js';import { upsertTelegramUserStmt, displayNameOf } from '../lib/users.js';
+export default async function (input, ctx) {  const tgUser = ctx && ctx.initData && ctx.initData.user;  if (!tgUser) {    throw new EndpointError('Telegram identity missing - open the Mini App from the bot.', { code: 'UNAUTHORIZED' });  }  if (!configured()) {    throw new EndpointError('Database not configured on the bot backend yet.', { code: 'DB_NOT_CONFIGURED' });  }
+  const [ , metaRes] = await pipeline([    upsertTelegramUserStmt(tgUser),    q('SELECT exam, COUNT(*) FROM questions GROUP BY exam')  ]);
+  const exams = {};  metaRes.rows.forEach(r => { exams[r[0]] = r[1]; });
+  return { ok: true, user: { name: displayNameOf(tgUser) }, exams };}

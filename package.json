@@ -1,0 +1,2 @@
+{
+  "name": "maxelit",  "private": true,  "description": "Maxelit web frontend (Cloudflare Pages, static) + Telegram serverless bot backend (tgcloud/ folder, deployed with @tgcloud/cli).",  "scripts": {    "tg:login": "tgcloud login",    "tg:status": "tgcloud status",    "tg:diff": "tgcloud diff",    "tg:push": "tgcloud push",    "tg:migrate": "tgcloud migrate",    "tg:run": "tgcloud run"  },  "devDependencies": {    "@tgcloud/cli": "^0.3.0"  }}

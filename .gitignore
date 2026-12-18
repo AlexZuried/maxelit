@@ -12,5 +12,8 @@ package-lock.json
 # ...except the corpus-test harness: CI installs from its lock
 !scripts/corpus-test/package-lock.json
 
+# Telegram serverless CLI state (credentials live in here - never commit)
+.tgcloud/
+
 # Logs
 *.log
