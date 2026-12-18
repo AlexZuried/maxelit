@@ -1,114 +1,134 @@
-# Deploying Maxelit
+# Deploying Tilexam
 
-Two surfaces are planned: **Cloudflare Pages** for the web frontend (this
-repo, static) and **Telegram serverless** for the bot/Mini App backend
-(see `docs/telegram.md`). This doc covers the web side and the
-repo housekeeping that unblocks it.
+Two surfaces: **Cloudflare Pages** for the web frontend (this repo, static +
+esbuild-compiled TypeScript) and **Telegram serverless** for the bot/Mini App
+backend (`backend/telegram/` — see `docs/telegram.md`). This doc covers the
+web side and the repo housekeeping that unblocks it.
 
-## 1. Cloudflare Pages (frontend only)
+## 1. Cloudflare Pages (frontend/ only)
 
 `wrangler.toml` at the repo root pre-configures the project:
 
-- name `tilexam` (the Pages project; the GitHub repo itself stays `maxelit`),
-  output dir `.`, no build step
-- `_headers` (also at the root) sets cache lifetimes: bank shards 1 day +
-  stale-while-revalidate, js/css 4 h, vendored libs 7 d. GitHub Pages ignores
+- name `tilexam` (the Pages project),
+- `pages_build_output_dir = "frontend"` after the one-shot restructure (see §7);
+  before running it, the value stays `"."` so the legacy flat layout keeps
+  deploying while the move is in progress.
+- `frontend/_headers` sets cache lifetimes: bank shards 1 day +
+  stale-while-revalidate, dist/css 4 h, vendored libs 7 d. GitHub Pages ignores
   `_headers`, so it is safe to keep in the same branch that serves both.
 
 Deploy options:
 
-- **Dashboard:** Workers & Pages → Create → Pages → Connect to Git → pick
-  the repo; preview builds arrive for every PR. Two fields trip this project
-  up. First, the **Build command must stay empty** — the repo has no
-  `package.json`, so any preset (`npm run build`) fails with
-  `ENOENT: /opt/buildhome/repo/package.json`; set the **Build output
-  directory** to `.`. Second, the **Deploy command** is not auto-configured:
-  with `wrangler.toml` in the repo it resolves to the Workers command
-  `npx wrangler deploy`, which fails on a static site with
-  `Missing entry-point to Worker script or to assets directory` (after the
-  "run `wrangler deploy` on a Pages project" warning). Set it once under
-  Settings → Build & deployments → Build configuration → Deploy command:
+- **Dashboard:** Workers & Pages → tilexam → Settings → Build & deployments.
+  The **Build command must be** (set it once, before running the restructure):
+
+  ```bash
+  npx -y esbuild frontend/src/*.ts --outdir=frontend/dist
+  ```
+
+  (An equivalent `npm run build` exists in `package.json`; the `npx` one-liner
+  needs no install step in CI.) The **Deploy command** stays:
 
   ```bash
   npx wrangler pages deploy
   ```
 
-  No args needed — `name` (`tilexam`) and `pages_build_output_dir` come from
-  `wrangler.toml`. If your Pages project is named differently, use
-  `npx wrangler pages deploy . --project-name <project-name>` instead.
+  No args needed — `name` and `pages_build_output_dir` come from
+  `wrangler.toml`. If the dashboard exposes a separate "Build output directory"
+  field, set it to `frontend` (wrangler.toml governs wrangler deploys).
+  If the deploy step fails with `Authentication error [code: 10000]` on
+  `/accounts/.../pages/projects/<name>`, the build's `CLOUDFLARE_API_TOKEN`
+  lacks scope: create a custom token with **Account → Cloudflare Pages → Edit**
+  scoped to this account and set it as a secret environment variable on the
+  project (Production). The `Super Administrator - All Privileges` line
+  wrangler prints describes your account membership, not the token's
+  permissions.
 - **CLI:** `npx wrangler pages deploy . --project-name tilexam`
-
-If the deploy step fails with `Authentication error [code: 10000]` on
-`/accounts/.../pages/projects/<name>`, the build's `CLOUDFLARE_API_TOKEN`
-lacks scope: create a custom token with **Account → Cloudflare Pages → Edit**
-scoped to this account and set it as a secret environment variable on the
-project (Production). The `Super Administrator - All Privileges` line
-wrangler prints describes your account membership, not the token's
-permissions.
 
 ### Hard limits — read before the first deploy
 
 | Limit | Value | Impact |
 | --- | --- | --- |
-| Max file size | 25 MiB | `jee_questions.json` (~64 MiB) **will fail the upload**. Move it to the orphan `data-source` branch (§2) first. The runtime bank `data/banks/*.json` shards are far under the cap |
-| Max files | 20,000 | Fine (~700 files once the source dumps move off main) |
+| Max file size | 25 MiB | `jee_questions.json` (~64 MiB) **will fail the upload** — it lives on the orphan `data-source` branch (§2). The runtime bank `frontend/data/banks/*.json` shards are far under the cap |
+| Max files | 20,000 | Fine today |
 
-## 2. Housekeeping: source dumps off `main`
+## 2. Housekeeping: source dumps off the served path
 
-`main` should ship only what the browser needs. Two big source files were the
+`main` ships only what the browser needs. The two big source files are the
 original corpus inputs; the runtime reads the generated shards instead.
 
-- **`jee_questions.json` (~64 MiB)** — canonical copy belongs on the orphan
-  `data-source` branch. `generate-banks.yml` already fetches it from there
-  when it is absent from the checkout, so this migration is safe now:
-
-  ```bash
-  git checkout --orphan data-source
-  git rm -rf . && git checkout data-source -- jee_questions.json   # or add your fresh dump
-  git add jee_questions.json && git commit -m "source: JEE question corpus"
-  git push origin data-source
-  git checkout main
-  git rm jee_questions.json && git commit -m "chore: move jee_questions.json to data-source"
-  git push origin main
-  ```
-
-  After this, one clone drops ~64 MiB and the Pages upload passes the 25 MiB
-  cap. Bank regeneration is unchanged: push a new dump to `data-source`,
-  run *Generate question bank chunks*.
-
-- **`NEET_questions.json` (~20 MiB)** — stays on `main` (under the 25 MiB cap).
-  Its shards live in `data/banks/neet/` and it is listed in
-  `data/banks/index.json` `sources` as the input NEET shards are regenerated
-  from, so removing it would break future bank regeneration for NEET.
+- **`jee_questions.json` (~64 MiB)** — canonical copy lives on the orphan
+  `data-source` branch. `generate-banks.yml` fetches it from there when it is
+  absent from the checkout.
+- **`NEET_questions.json` (~20 MiB)** — moved to `data/NEET_questions.json` by
+  the restructure (§7). It stays on `main` (under the 25 MiB cap), is **not
+  served** by Pages (only `frontend/` deploys), and is the regeneration input
+  for the NEET shards (`data/README.md` documents the corpus).
 
 ## 3. Status checks to require (branch protection)
 
 Once set, protect `main` and require these checks (both exist in `ci.yml`):
 
-- `corpus-render` — renders the whole bank through `js/math.js`, fails on
+- `corpus-render` — renders the whole bank through the math renderer, fails on
   KaTeX parse errors and renderer fallbacks
-- `bank-integrity` — validates `data/banks/index.json` against the shard
-  files so a stale manifest cannot deploy
+- `bank-integrity` — validates the bank manifest against the shard files so a
+  stale manifest cannot deploy
 
 ## 4. Turso (questions + later user data)
 
-Current state: optional read-side source with static-shard fallback
-(`docs/turso.md`). Bulk import is zero-dependency:
+Read-side source with static-shard fallback (`docs/turso.md`). Bulk import is
+zero-dependency:
 
 ```bash
-export TURSO_DATABASE_URL=$(turso db show maxelit --http-url)
+export TURSO_DATABASE_URL=$(turso db show tilexam --http-url)
 export TURSO_AUTH_TOKEN=<token>
 node scripts/turso/upload.mjs --schema-only   # tables + indexes
 node scripts/turso/upload.mjs                 # full corpus upsert (idempotent)
 ```
 
-When the Telegram/web backends land (see `docs/telegram.md`), the
-same database gains the user tables; keep one read-only token in the browser
-config and write tokens server-side only.
+The Telegram backend (see `docs/telegram.md`) adds the user tables and the
+`ADMIN_ID` count gate; keep one read-only token in the browser config and
+write tokens server-side only.
 
-## 5. Fonts (already done)
+## 5. Fonts + KaTeX (already self-hosted)
 
-Webfonts are self-hosted under `vendor/fonts/` (three latin-subset variable
-woff2 files, ~78 KB total) — zero requests to fonts.googleapis.com. The
-`.github/workflows/vendor-fonts.yml` workflow re-vendors them whenever the
-font scripts change. KaTeX fonts were already vendored (`vendor/katex/`).
+Webfonts are self-hosted under `frontend/vendor/fonts/` (three latin-subset
+variable woff2 files, ~78 KB total) — zero requests to fonts.googleapis.com.
+The `.github/workflows/vendor-fonts.yml` workflow re-vendors them whenever the
+font scripts change. KaTeX ships from `frontend/vendor/katex/`.
+
+## 6. Post-restructure workflow updates (user-maintained)
+
+Workflows under `.github/workflows/` are maintained by hand (automation never
+commits to them). After running the restructure (§7), update:
+
+- **`generate-banks.yml`** — `paths:` filter becomes `data/jee_questions.json`;
+  the fetch step should write the dump to `data/jee_questions.json`; the commit
+  step becomes `git add frontend/data/banks`.
+- **`vendor-fonts.yml`** — the commit step becomes
+  `git add frontend/vendor/fonts frontend/*.html`.
+- **`ci.yml`** — insert a build step before the corpus-render job runs
+  `test.js` (it loads the built `frontend/dist/*.js`):
+
+  ```yaml
+  - name: Build frontend
+    run: npx -y esbuild frontend/src/*.ts --outdir=frontend/dist
+  ```
+
+## 7. Restructure runbook (one-time)
+
+After pulling the commits that add `frontend/`, `backend/`, `scripts/` and
+`data/`:
+
+1. Set the dashboard Build command (§1).
+2. Run `node scripts/restructure.mjs` — it rewrites the remaining root pages
+   into `frontend/` (dist/ refs, tilexam branding, counts stripped from
+   marketing text — any count-like strings it cannot safely remove are logged
+   for manual review), converts `js/*.js` → `frontend/src/*.ts`, moves `css/`,
+   `vendor/`, the data JSONs and `data/banks/` into `frontend/`, moves
+   `NEET_questions.json` to `data/`, deletes the replaced root files, flips
+   `wrangler.toml` to `pages_build_output_dir = "frontend"`, and commits +
+   pushes everything in one atomic commit (the live site never serves a
+   half-moved tree).
+3. Update the three workflows (§6).
+4. Pushes to `main` after that deploy the new layout automatically.

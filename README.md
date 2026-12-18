@@ -1,122 +1,114 @@
-# Maxelit — Practice Smarter for Competitive Exams
+# Tilexam — Practice Smarter for Competitive Exams
 
-A modern, fully responsive **educational platform for competitive exam preparation and MCQ practice**, built with pure HTML, CSS and JavaScript — no frameworks, no build step, no dependencies. Deployable to GitHub Pages in one click.
+A modern, fully responsive **educational platform for competitive exam
+preparation and MCQ practice**: pure HTML + CSS on the web, **TypeScript**
+frontend sources compiled with esbuild, a **Telegram serverless** bot backend
+and a **Turso** database. Cloudflare Pages hosts the static frontend.
 
-Maxelit covers **SSC CGL, IBPS PO, RRB NTPC, UPSC CSE Prelims, CUET (UG), JEE Main, JEE Advanced and NEET** — 31,342+ real previous-year questions (JEE Main 2002–2026, JEE Advanced 1978–2026, NEET/AIPMT 1988–2026) plus curated practice sets for the general exams — with real negative marking, timed mock tests and honest performance analytics.
+Tilexam covers **SSC CGL, IBPS PO, RRB NTPC, UPSC CSE Prelims, CUET (UG), JEE
+Main, JEE Advanced and NEET** — tens of thousands of real previous-year
+questions (JEE Main 2002–2026, JEE Advanced 1978–2026, NEET/AIPMT 1988–2026)
+plus curated practice sets for the general exams — with real negative marking,
+timed mock tests and honest performance analytics.
 
-> Maxelit is an independent, original platform. It is inspired by the *functionality* of modern exam-prep sites but uses its own design system, branding and content.
+> Tilexam is an independent, original platform. It is inspired by the
+> *functionality* of modern exam-prep sites but uses its own design system,
+> branding and content.
 
----
+## Repository layout
 
-## Features
-
-**For students**
-
-- **Interactive MCQ engine** — four options, instant answer verification, step-by-step explanations and a live score bar with accuracy tracking. Supports single-correct, multi-correct, numerical and self-assessed question types.
-- **Timed mock tests** — countdown timer with warning state, question palette (answered / marked / current), mark for review, auto-submit on timeout, resume-after-refresh and a detailed result analysis with per-subject breakdown.
-- **Daily practice challenge** — a deterministic 5-question set per day across all exams, with streak tracking and a last-7-days strip.
-- **Previous-year papers browser** — papers grouped by exam and year (all 332 previous-year papers — 281 JEE + 51 NEET — listed from metadata alone), plus full-text search with filters for exam, year, subject, topic and difficulty.
-- **Student dashboard** — accuracy donut, 14-day activity trend, subject-wise accuracy bars, weak-chapter detection, mock score history and recent activity.
-- **Bookmarks** — star any question and revisit it in a dedicated revision list (also practisable as a set).
-- **Keyboard shortcuts** — `1–4` / `A–D` to answer, `←` / `→` to navigate while practicing.
-- **Dark mode**, mobile-first responsive layout, accessibility (skip links, ARIA roles, focus states, reduced-motion support) and per-page SEO meta + sitemap + robots.txt.
-
-**For admins**
-
-- **Question management** — add / edit / delete questions in the same schema-v2 JSON format used by the data files (exam, year, paper, subject, chapter, difficulty, marks, options, solution). Core file questions are read-only; custom ones are stored in the browser.
-- **Mock test builder** — hand-pick questions from the bank or draw a random sample by exam/subject, set title and duration, done.
-- **Exam categories** — add or edit exam metadata (name, tagline, subjects, icon, accent color).
-- **User management** — view registered users, toggle admin/student roles, delete accounts.
+```
+frontend/               static site — the Cloudflare Pages output dir
+  index.html ...        pages (tilexam branding, dist/ script refs)
+  src/*.ts              TypeScript sources -> dist/*.js (esbuild, npm run build)
+  css/                  design system + components
+  vendor/               self-hosted fonts + KaTeX (zero third-party requests)
+  data/                 exams.json, general-*.json, mock_tests.json + banks/ (generated shards)
+backend/telegram/       Telegram serverless bot backend (tgcloud)
+  tgcloud.jsonc         project config
+  tgcloud/              endpoints/ handlers/ lib/ schema.js (see docs/telegram.md)
+data/                   source question banks (NOT served; regeneration inputs)
+docs/                   DEPLOYMENT / telegram / turso / UX-AUDIT guides
+scripts/                split_bank.py, restructure.mjs, turso/upload.mjs, ci/, corpus-test/
+wrangler.toml           Cloudflare Pages config (name tilexam, output dir frontend)
+package.json            build/check scripts + @tgcloud/cli, esbuild, typescript
+```
 
 ## Quick start (local)
 
-The question bank is loaded with `fetch()`, so the site must be served over HTTP (opening `index.html` directly from disk will not load questions):
-
 ```bash
-cd maxelit
+npm install
+npm run build     # esbuild frontend/src/*.ts -> frontend/dist/*.js
+npm run check     # tsc --noEmit over frontend/src
+
+cd frontend
 python3 -m http.server 8080
-# or: npx serve .
+# open http://localhost:8080 (dist/ must exist first)
 ```
 
-Then open <http://localhost:8080>.
+## Telegram Mini App (the gated question feed)
 
-## Deploy to GitHub Pages
+Open the bot's `/practice` command or menu button →
+`https://tilexam.pages.dev/tg.html`. The Telegram platform verifies the Mini
+App's `initData` **before any backend code runs**, so the feed is exclusively
+for Telegram users — opening the page in a plain browser shows a lock screen
+and performs zero endpoint calls.
 
-1. Push this repository to GitHub.
-2. **Settings → Pages → Source: `main` branch, `/ (root)` → Save.**
-3. Your site goes live at `https://<username>.github.io/maxelit/`.
+- **8 questions per page**, fixed server-side; exam tabs for JEE Main,
+  JEE Advanced and NEET.
+- **Auto-verified users**: every fetch upserts the platform-verified identity
+  into Turso `users` — `user_id` **and** `username` are stored and refreshed.
+- **Question counts are admin-only**: the backend returns totals / per-exam
+  counts only when the caller's Telegram id equals `ADMIN_ID`; everyone else
+  gets plain Prev/Next pagination with no counts.
+- Setup: fill `backend/telegram/tgcloud/lib/turso-config.js` locally
+  (`TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ADMIN_ID` — your numeric Telegram
+  id, discoverable via the bot's `/id` command), keep it out of git with
+  `git update-index --skip-worktree`, then `npm run tg:push` +
+  `npm run tg:migrate`. Bot commands: `/start`, `/practice`, `/id`, `/stats`
+  (counts, admin only). Full walkthrough: `docs/telegram.md`.
 
-If you use a custom domain, update the canonical URLs in the `<head>` of each HTML file, `robots.txt` and `sitemap.xml`.
+## The question pipeline
 
-## The question bank: two-tier loading
-
-The JEE bank (`jee_questions.json`, ~64 MB, 21,906 questions) and the NEET bank (`NEET_questions.json`, ~20 MB, 9,436 questions) are far too large to load on every visit, so the site uses a two-tier system:
-
-- **Tier 1 (eager):** five small curated banks (`data/general-*.json`, ~90 questions total for SSC CGL, IBPS PO, RRB NTPC, UPSC and CUET) load on every visit, together with `data/exams.json` and `data/mock_tests.json`.
-- **Tier 2 (lazy):** `scripts/split_bank.py` splits `jee_questions.json` and `NEET_questions.json` into per-exam-year chunk files under `data/banks/` (e.g. `data/banks/jee-main/2026.json`, `data/banks/neet/1988.json`) plus a `data/banks/index.json` manifest. The site fetches the manifest up front (a few hundred KB) and only downloads a year's chunk when a student actually opens that year — a practice session, a paper browse or a mock test.
-
-The split is run automatically by the **Generate question bank chunks** GitHub Action (`.github/workflows/generate-banks.yml`) whenever a source bank (`jee_questions.json` / `NEET_questions.json`), the script or the workflow changes, and the generated `data/banks/` tree is committed back to `main`. To regenerate manually:
-
-```bash
-python3 scripts/split_bank.py
+```
+data/NEET_questions.json   (+ jee_questions.json on the data-source branch)
+        │  python3 scripts/split_bank.py
+        ▼
+frontend/data/banks/       per-exam-year shards + index.json manifest
+        │  node scripts/turso/upload.mjs
+        ▼
+Turso                      serving source for the Mini App + web read fallback
 ```
 
-Answer recovery: for previous-year questions whose source data has no explicit answer key, the loader safely infers answers from the solution wording (an explicit "option (B)" mention or an unambiguous numeric match against exactly one option). Anything ambiguous stays self-assessed — nothing is guessed.
+Only the years a student actually opens are fetched by the site, so the first
+page load stays small no matter how large the source banks are.
+`scripts/ci/check-bank.mjs` validates the manifest against the shards on every
+push, so a stale manifest can never deploy.
+
+## TypeScript note
+
+Sources live in `frontend/src/*.ts`; `frontend/dist/` is **generated output**
+(git-ignored, produced by the Pages build command) — never edit it by hand.
+The modules are classic scripts sharing the `window.MX` namespace (no ES
+module imports), loaded in dependency order via `<script defer>`.
 
 ## Admin access (owner bootstrap)
 
-There is no public demo account. The admin account is created by a hidden, owner-only bootstrap: the site owner opens `login.html#bootstrap` once on their own device, which seeds the built-in admin account (`admin@maxelit.com`, credentials defined in `js/auth.js` — **change them before using this in production**). Everyone else registers normally as a student, and the bootstrap URL is never advertised in the UI.
+There is no public demo account. The admin account is created by a hidden,
+owner-only bootstrap: open `login.html#bootstrap` once on your own device,
+which seeds the built-in admin account (`admin@tilexam.com`, credentials
+defined in `frontend/src/auth.ts` — **change them before using this in
+production**). Everyone else registers normally as a student. The bot-side
+admin is separate: set `ADMIN_ID` in the backend config (see above).
 
-> Authentication, bookmarks and analytics are intentionally front-end only (localStorage) to keep the project deployable anywhere as a static site. For production, back the same interfaces in `js/auth.js` with a real authentication service and database.
-
-## Project structure
-
-```
-├── index.html                  # Homepage (hero, featured exams, features, CTA)
-├── exams.html                  # All exam categories
-├── exam.html                   # Exam detail: subjects, topics, papers (?exam=)
-├── practice.html               # Practice builder + MCQ engine (?exam=&subject=&chapter=&paper=&mode=)
-├── pyq.html                    # Previous papers + question bank search
-├── mock-tests.html             # Mock test catalog
-├── mock-test.html              # Timed test runner (?test=)
-├── daily.html                  # Daily challenge + streak
-├── bookmarks.html              # Personal revision list
-├── dashboard.html              # Performance analytics
-├── login.html / register.html  # Auth pages
-├── admin.html                  # Admin panel (questions, tests, categories, users)
-├── css/
-│   ├── style.css               # Design system (tokens, dark mode, layout, responsive)
-│   └── components.css          # Question cards, tests, dashboard, auth, admin, toasts, modals
-├── js/
-│   ├── utils.js                # DOM helpers, seeded RNG, storage, formatting
-│   ├── auth.js                 # Demo auth + per-user data (bookmarks/attempts/results)
-│   ├── data.js                 # Two-tier bank loader, normalizer, filters, mock resolver
-│   ├── ui.js                   # Icons, theme, nav, toasts, modals, shared renderers
-│   ├── engine.js               # PracticeSession (MCQ engine with explanations)
-│   ├── charts.js               # Dependency-free canvas charts (donut, line)
-│   ├── browse.js               # Home / exams listing / exam detail
-│   ├── practice.js / pyq.js / mock.js / daily.js / bookmarks.js
-│   ├── dashboard.js / auth-page.js / admin.js
-├── data/
-│   ├── exams.json              # Exam category metadata
-│   ├── general-ssc-cgl.json    # SSC CGL curated bank (schema v2)
-│   ├── general-ibps-po.json    # IBPS PO curated bank (schema v2)
-│   ├── general-rrb-ntpc.json   # RRB NTPC curated bank (schema v2)
-│   ├── general-upsc-prelims.json # UPSC CSE Prelims curated bank (schema v2)
-│   ├── general-cuet.json       # CUET (UG) curated bank (schema v2)
-│   ├── mock_tests.json         # Mock test definitions
-│   └── banks/                  # GENERATED by scripts/split_bank.py (see above)
-├── scripts/
-│   └── split_bank.py           # jee_questions.json + NEET_questions.json -> data/banks/* + index.json
-├── .github/workflows/generate-banks.yml   # Auto-runs the split script on push
-├── jee_questions.json          # Source JEE bank (21,906 questions, schema v2; canonical copy lives on the data-source branch)
-├── NEET_questions.json         # Source NEET bank (9,436 questions, schema v2)
-├── favicon.svg / robots.txt / sitemap.xml / LICENSE / .gitignore
-```
+> Authentication, bookmarks and analytics are intentionally front-end only
+> (localStorage) to keep the web plane deployable anywhere as a static site.
+> Telegram users get server-side progress (Turso) via the Mini App.
 
 ## Question data format (schema v2)
 
-Questions are grouped by **exam → year → paper → subject** with shared metadata at the parent level:
+Questions are grouped by **exam → year → paper → subject** with shared
+metadata at the parent level:
 
 ```json
 {
@@ -162,31 +154,33 @@ Key rules:
 - `marks` is `[positive, negative]`.
 - `difficulty` is optional (`Easy` / `Moderate` / `Hard`, defaults to `Moderate`).
 - Supported types: `mcq`, `mcqm`, `integer`, `subjective`, `fill-blanks`, `t/f`.
-- Absent fields are empty/null — the normalizer tolerates missing solutions and answers.
+- Absent fields are empty/null — the normalizer tolerates missing solutions
+  and answers; ambiguous ones stay self-assessed (nothing is guessed).
 
-**To add a new eager bank:** drop a schema-v2 JSON file into `data/` and add its path to `EAGER_BANKS` in `js/data.js`. Practice, papers, search, analytics and mocks pick it up automatically. Large banks should go the `data/banks/` route instead so students never download more than they open.
+**To add a new eager bank:** drop a schema-v2 JSON file into `frontend/data/`
+and add its path to `EAGER_BANKS` in `frontend/src/data.ts`. Large banks should
+go the `frontend/data/banks/` route instead so students never download more
+than they open.
 
 ## Design system
 
-All styling lives in `css/style.css` on CSS custom properties — change the brand in seconds:
-
-```css
-:root {
-  --primary: #4A3AFF;   /* electric indigo */
-  --accent: #FFB020;    /* amber */
-  --ink: #0E1130;       /* near-black navy */
-  ...
-}
-```
-
-Dark mode is a token override on `[data-theme="dark"]`, toggled from the header and persisted per browser. Typography uses Plus Jakarta Sans (display) + Inter (body) with system fallbacks.
+All styling lives in `frontend/css/style.css` on CSS custom properties —
+change the brand in seconds. Dark mode is a token override on
+`[data-theme="dark"]`, toggled from the header and persisted per browser.
+Typography is fully self-hosted (`frontend/vendor/fonts`) — the site makes
+zero third-party font or CDN requests.
 
 ## Roadmap
 
+- Telegram Mini App backend — **shipped** (`backend/telegram/`)
+- attempts / bookmarks / results endpoints (contract in `docs/telegram.md`)
 - Hindi and other language variants
-- Real backend (auth + database) behind the existing `Auth`/`UserData` interfaces
+- Web backend with the same endpoint contract (progress linked `tg_id ↔ email`)
 - Import/export of bookmark lists and custom banks (JSON download/upload)
 
 ## License
 
-[MIT](LICENSE) — free to use, modify and deploy. The curated banks in `data/general-*.json` consist of original demo items; `jee_questions.json` contains public previous-year exam questions in the schema-v2 format described above.
+[MIT](LICENSE) — free to use, modify and deploy. The curated banks in
+`frontend/data/general-*.json` consist of original demo items;
+`data/NEET_questions.json` contains public previous-year exam questions in the
+schema-v2 format described above.
