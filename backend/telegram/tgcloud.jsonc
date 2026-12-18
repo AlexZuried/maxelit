@@ -1,0 +1,16 @@
+// Telegram Serverless project config - https://core.telegram.org/bots/serverless
+// Lives in backend/telegram/ next to the tgcloud/ code folder: run the CLI
+// from THIS directory (the npm scripts at the repo root do the cd for you:
+// npm run tg:push / tg:migrate / tg:status).
+// Deploy:   npx tgcloud push      (code only - never touches the database)
+// Migrate:  npx tgcloud migrate   (apply tgcloud/schema.js to the built-in SQLite)
+// Secrets:  fill tgcloud/lib/turso-config.js locally (Turso credentials +
+//           ADMIN_ID), never commit real values.
+// Auth:     BotFather -> your bot -> Serverless -> CLI Access -> access token
+//           (token form: app<id>:<secret>; one `npx tgcloud login` per machine).
+{
+  // Recurring jobs run tasks/ modules on a cron. None enabled yet; example:
+  // "schedules": {
+  //   "daily-nudge": { "task": "daily-reminder", "cron": "0 6 * * *", "input": { "text": "Daily set is live - open the app!" } }
+  // }
+}

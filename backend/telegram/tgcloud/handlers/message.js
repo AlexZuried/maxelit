@@ -1,0 +1,71 @@
+/* Update handler: incoming messages.
+   /start and /practice reply with the Mini App button; /id tells you your
+   numeric Telegram user id (set it as ADMIN_ID in tgcloud/lib/turso-config.js
+   to become the admin); /stats shows per-exam question counts to the ADMIN
+   ONLY - everyone else gets a polite refusal. Other text gets a short hint.
+   The bot token is NOT in this code - api.* calls run on Telegram's own
+   infrastructure with the platform's own credentials. */
+
+import { api } from 'sdk';
+import { isAdmin } from '../lib/turso-config.js';
+import { configured, query } from '../lib/turso.js';
+
+/* Must match the Mini App URL set in BotFather (step 7 of docs/telegram.md). */
+const MINI_APP_URL = 'https://tilexam.pages.dev/tg.html';
+
+const APP_KEYBOARD = {
+  inline_keyboard: [[
+    { text: 'Open practice - 8 questions per page', web_app: { url: MINI_APP_URL } }
+  ]]
+};
+
+export default async function (message) {
+  const chatId = message.chat.id;
+  const from = message.from || {};
+  const text = (message.text || '').trim();
+  const lower = text.toLowerCase();
+
+  if (lower.startsWith('/start') || lower.startsWith('/practice')) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: 'Welcome to Tilexam! Practice JEE Main, JEE Advanced and NEET questions - 8 per page, right inside Telegram.',
+      reply_markup: APP_KEYBOARD
+    });
+    return;
+  }
+
+  if (lower.startsWith('/id')) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: 'Your Telegram user id: ' + (from.id || 'unknown') +
+        '\nPut this number in ADMIN_ID (backend/telegram/tgcloud/lib/turso-config.js) to make yourself the admin.'
+    });
+    return;
+  }
+
+  if (lower.startsWith('/stats')) {
+    if (!isAdmin(from)) {
+      await api.sendMessage({ chat_id: chatId, text: 'Question counts are visible to the admin only.' });
+      return;
+    }
+    if (!configured()) {
+      await api.sendMessage({ chat_id: chatId, text: 'Database not configured yet - fill tgcloud/lib/turso-config.js locally and run npx tgcloud push.' });
+      return;
+    }
+    const res = await query('SELECT exam, COUNT(*) FROM questions GROUP BY exam');
+    const lines = res.rows.map(r => r[0] + ': ' + Number(r[1]).toLocaleString() + ' questions');
+    await api.sendMessage({
+      chat_id: chatId,
+      text: lines.length ? 'Question bank:\n' + lines.join('\n') : 'The database has no questions yet.'
+    });
+    return;
+  }
+
+  if (text) {
+    await api.sendMessage({
+      chat_id: chatId,
+      text: 'Use /practice to open the question feed, or the button below.',
+      reply_markup: APP_KEYBOARD
+    });
+  }
+}
