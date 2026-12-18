@@ -90,7 +90,7 @@ Constraints that shape the design:
 
 | Data | Lives on | Served by |
 | --- | --- | --- |
-| Question corpus (21,906+ Qs) | Static shards on Pages + bank tables in Turso | Frontend reads shards directly; Turso via read-only token as fallback (`tursoSourceFor`) — on Telegram the Mini App does the same; handlers never proxy content |
+| Question corpus (31,342+ Qs) | Static shards on Pages + bank tables in Turso | Frontend reads shards directly; Turso via read-only token as fallback (`tursoSourceFor`) — on Telegram the Mini App does the same; handlers never proxy content |
 | Users | Turso `users` | Serverless / web backend |
 | Attempts, bookmarks, results, streak days | Turso (write-mostly, small rows) | Serverless / web backend |
 | Bot-local counters (per-chat usage, cached views) | Telegram's built-in `schema.js` SQLite | sdk/db |

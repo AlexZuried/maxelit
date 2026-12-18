@@ -200,3 +200,50 @@ path). When the migration happens, the frontend needs only `turso-config.js` val
 no UI rework. One UX note to carry over: if DB latency becomes visible, reword the
 load-failure banner in `data.js` so "question bank failed to load" doesn't appear while
 the fallback shard is still being tried (it is silent today, which is correct).
+
+---
+
+## 8. Follow-up audit — NEET release (December 2026)
+
+A second pass ran the site locally (static server + headless Chromium), walked every
+page and every primary flow (practice builder incl. NEET, papers browser incl. NEET
+papers, mock test run-through, daily challenge, owner bootstrap + login, dashboard,
+admin panel, dark mode, mobile viewports). Console was clean and no request failed on
+any page. Findings:
+
+### M-1 — PYQ page overflows horizontally on phones (fixed)
+`pyq.html` scrolled to 687px on a 390px viewport. Root cause: `.badge` is
+`white-space: nowrap`, and a paper card can carry a badge with a long subject list
+("Reasoning Ability · Quantitative Aptitude · English Language"), so the flex row's
+min-content width inflated the surrounding `1fr` grid track (and the filters column
+with it). **Fix:** `.browse-layout > * { min-width: 0 }` plus
+`.badge { white-space: normal }` inside the 640px media block. All 16 pages re-checked
+at 390px - no horizontal scroll remains (the dashboard reading of 426px was a
+transient during chart animation; it settles at 390px).
+
+### M-2 — NEET-era counts were stale across the site (fixed)
+The corpus grew from 21,906 to 31,342 previous-year questions (JEE Main 18,006 +
+JEE Advanced 3,900 + NEET 9,436) and to 332 real papers, but `index.html` still
+hardcoded "21,906+ PYQs / 21,906+ Practice questions / 7 Exams covered", `about.html`
+said "21,906+ ... 281 real papers" with NEET missing from the exam list, and the
+footer "Exams" column on all 16 pages lacked a NEET link. **Fix:** hardcoded the
+current totals (31,342+ PYQs / 31,432+ practice questions incl. the 90 general-bank
+questions / 8 exams / 332 papers), added NEET to every list, and added the
+`exam.html?exam=NEET` footer link to all 13 standard footers. Meta descriptions now
+mention NEET. `README.md` and `docs/TELEGRAM-SERVERLESS.md` were synced (JEE-only
+numbers stay correct where they describe `jee_questions.json` alone).
+
+### M-3 — Admin gate printed owner credentials to visitors (fixed)
+`admin.js`'s locked gate said "Demo admin: admin@maxelit.com / Admin@123", but since
+T1 the account only exists after the hidden owner bootstrap
+(`login.html#bootstrap`) - so a visitor following the printed hint always got
+"No account found with this email." **Fix:** the gate now explains the owner-only
+bootstrap step instead of implying the credentials work out of the box.
+
+### M-4 — NEET answer-key coverage is a data fact to keep in mind (accepted)
+28% of NEET shards carry an explicit `option.correct` (source has the same 28% - the
+splitter preserves it), and the runtime inference in `data.js` (letter + unambiguous
+numeric matching) lifts effective machine-readable keys to 41% at load time. The
+remaining 59% use the designed self-assess flow ("Official key unavailable - were you
+right?") - honest, but worth knowing: scoring on NEET practice is partial until
+official keys are backfilled into the source bank. No code change.
