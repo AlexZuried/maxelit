@@ -3,7 +3,7 @@
    exam categories and user administration. Core data files are read-only;
    admin edits live in localStorage and merge on top of the core bank.
    Adds a Database tab for the optional Turso question DB (status, write
-   token, publish custom questions. */
+   token, publish custom questions). */
 'use strict';
 
 (function () {
@@ -324,7 +324,7 @@
       .then(ok => {
         if (!ok) return;
         const file = MX.Bank.customBankFile();
-        Object.keys(file.questions || {}).forEach(ex => Object.keys(file.questions[ex]).forEach(yr => {
+        Object.keys(file.questions || {}).forEach(ex => Object.keys(file.questions[ex] || {}).forEach(yr => {
           (file.questions[ex][yr] || []).forEach(p => {
             Object.keys(p.subjects || {}).forEach(s => {
               p.subjects[s] = (p.subjects[s] || []).filter(x => x.id !== q.qid);
