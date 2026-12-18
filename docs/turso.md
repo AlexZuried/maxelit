@@ -16,7 +16,7 @@ Three consumers, two tokens:
 | Consumer | Reads | Writes | Token |
 | --- | --- | --- | --- |
 | Browser (web + Mini App) | bank tables (`papers`, `questions`) via `js/turso.js` | nothing | **read-only** — public, lives in `js/turso-config.js` |
-| Telegram serverless backend (`tgcloud/`) | bank + user tables | user tables (`users`, `attempts`, `bookmarks`, `results`, `streak_days`) | **write** — tgcloud secret, never in the client |
+| Telegram serverless backend (`tgcloud/`) | bank + user tables | user tables (`users`, `attempts`, `bookmarks`, `results`, `streak_days`) | **write** — `tgcloud/lib/turso-config.js`, filled locally, never committed |
 | Web backend (later) | bank + user tables | user tables | **write** — server env only |
 
 Content delivery never *depends* on the DB. The static shards under
@@ -67,6 +67,21 @@ Flags (all verified against `scripts/turso/upload.mjs`):
 | `--exam "JEE Main" --year 2025` | partial upload of one paper |
 | `--wipe` | clear tables first |
 | `--batch 150` | statements per HTTP call (default 100) |
+
+**Load JEE Main + JEE Advanced + NEET only.** The Telegram feed (`tg.html`)
+serves exactly these three banks; the importer reads the same shards the site
+ships, so one command per exam is all it takes (question counts from
+`data/banks/index.json`):
+
+```bash
+node scripts/turso/upload.mjs --schema-only          # tables + indexes once
+node scripts/turso/upload.mjs --exam "JEE Main"      # 18,006 questions
+node scripts/turso/upload.mjs --exam "JEE Advanced"  #  3,900 questions
+node scripts/turso/upload.mjs --exam "NEET"          #  9,436 questions
+```
+
+Each run is idempotent — re-running after a corpus refresh updates rows in
+place and leaves user data untouched.
 
 The importer creates this schema automatically:
 
@@ -166,11 +181,13 @@ values at deploy time.
 ## 5. Point the backends at the DB
 
 Backends fetch from Turso over the same HTTP pipeline API, with the **write**
-token stored as a platform secret — never in repo code, never in the client.
+token stored server-side — never in repo code, never in the client.
 
-- **Telegram serverless**: configure `TURSO_DATABASE_URL` + `TURSO_AUTH_TOKEN`
-  as tgcloud config secrets; the isolate reads them with `config.get(...)`.
-  Full walkthrough: `docs/telegram.md`, step 3.
+- **Telegram serverless**: the two values go into `tgcloud/lib/turso-config.js`
+  (committed with empty strings; fill locally, keep out of git with
+  `git update-index --skip-worktree`, then `npx tgcloud push`). The values
+  exist only inside the deployed isolate. Full walkthrough: `docs/telegram.md`,
+  step 3.
 - **Web backend (later)**: same two values as environment variables on
   whichever host runs the endpoint contract.
 
@@ -180,6 +197,9 @@ token stored as a platform secret — never in repo code, never in the client.
   `POST /v2/pipeline` request instead of `data/banks/<exam>/<year>.json`.
 - Admin panel → **Database** tab shows connection status, row counts, and lets
   you test the write token.
+- Open `tg.html` inside Telegram (via the bot's /practice button) — the feed
+  shows 8 questions per page from the DB, and the first fetch upserts your
+  Telegram identity into `users`.
 
 ## Publishing new questions (two ways)
 
@@ -225,5 +245,5 @@ shard`.
 | Token | Where it lives | Grants |
 | --- | --- | --- |
 | Read-only token | `js/turso-config.js` (public) | SELECT only |
-| Write token | tgcloud secrets / repo secrets / admin sessionStorage | INSERT/UPDATE/DELETE |
+| Write token | `tgcloud/lib/turso-config.js` (deployed isolate) / repo secrets / admin sessionStorage | INSERT/UPDATE/DELETE |
 | Write token in browser | sessionStorage only, entered at runtime | full access - never commit it |
