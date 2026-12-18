@@ -3,7 +3,7 @@
    exam categories and user administration. Core data files are read-only;
    admin edits live in localStorage and merge on top of the core bank.
    Adds a Database tab for the optional Turso question DB (status, write
-   token, publish custom questions). */
+   token, publish custom questions. */
 'use strict';
 
 (function () {
@@ -31,7 +31,7 @@
           '<div class="empty-ic">' + icon('settings', 26) + '</div>' +
           '<h3 style="margin-bottom:8px">Admin access required</h3>' +
           '<p class="muted" style="max-width:46ch;margin:0 auto 8px">Log in with an administrator account to manage questions, mock tests, categories and users.</p>' +
-          '<p class="small muted" style="margin:0 auto 20px">Demo admin: <code>admin@maxelit.com</code> / <code>Admin@123</code></p>' +
+          '<p class="small muted" style="max-width:52ch;margin:0 auto 20px">Admin accounts are not seeded for visitors. The site owner runs the one-time bootstrap - open <code>login.html#bootstrap</code> once on their device - and then logs in with the owner credentials (for the demo instance: <code>admin@maxelit.com</code> / <code>Admin@123</code>).</p>' +
           '<div class="flex" style="justify-content:center">' +
           '<a class="btn btn--primary" href="login.html?next=admin.html">Log in as admin</a>' +
           '<a class="btn btn--ghost" href="index.html">Back to home</a></div></div>';
@@ -324,7 +324,7 @@
       .then(ok => {
         if (!ok) return;
         const file = MX.Bank.customBankFile();
-        Object.keys(file.questions || {}).forEach(ex => Object.keys(file.questions[ex] || {}).forEach(yr => {
+        Object.keys(file.questions || {}).forEach(ex => Object.keys(file.questions[ex]).forEach(yr => {
           (file.questions[ex][yr] || []).forEach(p => {
             Object.keys(p.subjects || {}).forEach(s => {
               p.subjects[s] = (p.subjects[s] || []).filter(x => x.id !== q.qid);
