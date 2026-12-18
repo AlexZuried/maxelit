@@ -1,19 +1,25 @@
 # Cloudflare Pages - Maxelit web frontend (static; no build step).
+# Pages project name: tilexam (the GitHub repo stays maxelit).
 #
 # Deploy, either way:
 #   * Dashboard: Workers & Pages -> Create application -> Pages -> Connect to
-#     Git -> pick this repo (output dir ".", no build command). One thing it
-#     does NOT auto-configure: the Deploy command. With a wrangler.toml in
-#     the repo it resolves to the Workers command `npx wrangler deploy`,
-#     which fails on a static site with "[ERROR] Missing entry-point to
-#     Worker script or to assets directory" (after a "run `wrangler deploy`
-#     on a Pages project" warning). Set it once in Settings -> Build &
-#     deployments -> Build configuration -> Deploy command:
-#         npx wrangler pages deploy
-#     No args needed: name and pages_build_output_dir come from this file.
-#     If your Pages project is named differently, use
-#     `npx wrangler pages deploy . --project-name <project-name>`.
-#   * CLI: npx wrangler pages deploy . --project-name maxelit
+#     Git -> pick this repo. Build configuration must be exactly:
+#         Build command:          (empty - the repo has no package.json;
+#                                  any `npm run build` preset fails with ENOENT)
+#         Build output directory: .
+#         Deploy command:         npx wrangler pages deploy
+#     The Deploy command is NOT auto-configured: with a wrangler.toml in the
+#     repo it resolves to the Workers command `npx wrangler deploy`, which
+#     fails on a static site with "[ERROR] Missing entry-point to Worker
+#     script or to assets directory" (after a "run `wrangler deploy` on a
+#     Pages project" warning). No args needed: name and
+#     pages_build_output_dir come from this file. If the Pages project is
+#     named differently, use `npx wrangler pages deploy . --project-name <name>`.
+#     If the deploy step fails with "Authentication error [code: 10000]" on
+#     /pages/projects/<name>, the build's CLOUDFLARE_API_TOKEN lacks
+#     permissions: create a custom token with Account -> Cloudflare Pages ->
+#     Edit and set it as a secret env var on the project (Production).
+#   * CLI: npx wrangler pages deploy . --project-name tilexam
 #
 # Read BEFORE flipping the switch (docs/DEPLOYMENT.md has the full checklist):
 #   * 25 MiB per-file cap: jee_questions.json (~64 MiB) must move to the
@@ -29,6 +35,6 @@
 # see docs/TELEGRAM-SERVERLESS.md. No [vars] here: the frontend carries no
 # server-side secrets.
 
-name = "maxelit"
+name = "tilexam"
 compatibility_date = "2026-12-01"
 pages_build_output_dir = "."
