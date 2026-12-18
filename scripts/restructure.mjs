@@ -20,9 +20,12 @@
    in between:
 
      1. Pages: root *.html -> frontend/<name>.html with:
-          src="js/..."      -> src="dist/..."
-          Maxelit/maxelit   -> Tilexam/tilexam
+          src="js/..."                  -> src="dist/..."
+          href="/maxelit/..."           -> href="/..."   (GitHub Pages project
+                                           paths -> Pages site root, BEFORE the
+                                           brand rename so 404.html keeps working)
           alexzuried.github.io/maxelit/ -> tilexam.pages.dev/
+          Maxelit/maxelit               -> Tilexam/tilexam
         (index.html + tg.html already live in frontend/ - their root copies
          are just removed. Count-like strings found in pages are LOGGED for
          manual review, not auto-removed.)
@@ -35,6 +38,8 @@
         JSONs -> frontend/data/, NEET_questions.json -> data/, favicon.svg.
      4. Removals: replaced root files (js/, tgcloud/, tgcloud.jsonc, _headers,
         robots.txt, sitemap.xml, site.webmanifest) and the two doc stubs.
+     4b. Docs the API rewrite did not cover (docs/UX-AUDIT.md) are brandified
+        when they still mention maxelit.
      5. wrangler.toml: pages_build_output_dir "." -> "frontend" (LAST step: the
         deploy that picks this up also has the new tree).
 
@@ -77,8 +82,17 @@ function brandify(text) {
     .split('MAXELIT').join('TILEXAM');
 }
 
+/* ORDER MATTERS: the GitHub-Pages project-path absolutes ("/maxelit/...") must
+   become site-root paths BEFORE the brand rename, otherwise they would point
+   at /tilexam/... which does not exist on the Pages site. */
 function transformPage(html) {
-  return brandify(html).split('src="js/').join('src="dist/');
+  return html
+    .split('src="js/').join('src="dist/')
+    .split('="/maxelit/').join('="/')
+    .split(URL_OLD).join(URL_NEW)
+    .split('Maxelit').join('Tilexam')
+    .split('maxelit').join('tilexam')
+    .split('MAXELIT').join('TILEXAM');
 }
 
 /* Pages still at the root that need the mechanical rewrite into frontend/. */
@@ -91,6 +105,10 @@ const PAGES = [
 /* js files whose typed TS version was already pushed by hand - skip the
    mechanical copy so it cannot overwrite them. */
 const SKIP_TS = new Set(['tg-app.js', 'utils.js']);
+
+/* Docs the API rewrite did not cover - brandified when they still mention
+   the old name. */
+const DOCS_TO_BRANDIFY = ['docs/UX-AUDIT.md'];
 
 /* Old path -> new path via `git mv` (history-preserving). */
 const MOVES = [
@@ -182,6 +200,17 @@ function main() {
     git('rm -r -q -- "' + p + '"');
     deleted++;
     console.log('  removed: ' + p);
+  }
+
+  /* 4b. brandify remaining docs */
+  for (const doc of DOCS_TO_BRANDIFY) {
+    if (!existsSync(doc)) continue;
+    const t = readFileSync(doc, 'utf8');
+    if (/maxelit/i.test(t)) {
+      writeFileSync(doc, brandify(t));
+      git('add "' + doc + '"');
+      console.log('  docs:   ' + doc + ' -> tilexam branding');
+    }
   }
 
   /* 5. flip the Pages output directory to frontend/ (last: deploys after this
