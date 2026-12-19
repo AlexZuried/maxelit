@@ -1,10 +1,11 @@
 /* Update handler: incoming messages.
-   /start and /practice reply with the Mini App button; /id tells you your
-   numeric Telegram user id (set it as ADMIN_ID in tgcloud/lib/turso-config.js
-   to become the admin); /stats shows per-exam question counts to the ADMIN
-   ONLY - everyone else gets a polite refusal. Other text gets a short hint.
-   The bot token is NOT in this code - api.* calls run on Telegram's own
-   infrastructure with the platform's own credentials. */
+   /start and /practice reply with the Mini App button; /help lists every bot
+   command and shows the button too; /id tells you your numeric Telegram user
+   id (set it as ADMIN_ID in tgcloud/lib/turso-config.js to become the admin);
+   /stats shows per-exam question counts to the ADMIN ONLY - everyone else
+   gets a polite refusal. Other text gets a short hint pointing at /practice
+   and /help. The bot token is NOT in this code - api.* calls run on
+   Telegram's own infrastructure with the platform's own credentials. */
 
 import { api } from 'sdk';
 import { isAdmin } from '../lib/turso-config.js';
@@ -19,6 +20,20 @@ const APP_KEYBOARD = {
   ]]
 };
 
+const HELP_TEXT = [
+  'Tilexam bot - commands',
+  '',
+  '/practice - open the question feed (8 per page, JEE Main / JEE Advanced / NEET)',
+  '/start - same as /practice',
+  '/help - this message',
+  '/id - show your numeric Telegram user id',
+  '/stats - per-exam question counts (admin only)',
+  '',
+  'The button below opens the practice app: your Telegram identity signs you',
+  'in automatically - no account, no password. Tap it any time, or just send',
+  '/practice.'
+].join('\n');
+
 export default async function (message) {
   const chatId = message.chat.id;
   const from = message.from || {};
@@ -31,6 +46,11 @@ export default async function (message) {
       text: 'Welcome to Tilexam! Practice JEE Main, JEE Advanced and NEET questions - 8 per page, right inside Telegram.',
       reply_markup: APP_KEYBOARD
     });
+    return;
+  }
+
+  if (lower.startsWith('/help')) {
+    await api.sendMessage({ chat_id: chatId, text: HELP_TEXT, reply_markup: APP_KEYBOARD });
     return;
   }
 
@@ -64,7 +84,7 @@ export default async function (message) {
   if (text) {
     await api.sendMessage({
       chat_id: chatId,
-      text: 'Use /practice to open the question feed, or the button below.',
+      text: 'Send /practice to open the question feed, or /help to see all commands.',
       reply_markup: APP_KEYBOARD
     });
   }

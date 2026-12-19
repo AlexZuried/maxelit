@@ -43,9 +43,11 @@
 <div class="toast-root" id="toast-root" aria-live="polite"></div>
 <noscript><div class="noscript-note">Tilexam needs JavaScript enabled to load the question feed.</div></noscript>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- No Turso code here on purpose: this page fetches questions ONLY through
+     the bot's serverless endpoints (tg-app.js -> Telegram.WebApp.Serverless.call).
+     data.js is loaded for MX.Bank chapter metadata only - the browser ships
+     zero database credentials anywhere on the site. -->
 <script src="dist/utils.js" defer></script>
-<script src="dist/turso-config.js" defer></script>
-<script src="dist/turso.js" defer></script>
 <script src="dist/data.js" defer></script>
 <script src="dist/ui.js" defer></script>
 <script src="dist/tg-app.js" defer></script>

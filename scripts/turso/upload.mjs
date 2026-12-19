@@ -2,9 +2,10 @@
 /* Tilexam - Turso bulk importer
    ----------------------------------------------------------------------------
    Uploads the whole question corpus (frontend/data/banks/**.json +
-   frontend/data/general-*.json) into a Turso (libSQL) database so the Mini
-   App feed (backend/telegram) and the site's Turso read path can serve banks
-   from it with static-shard fallback.
+   frontend/data/general-*.json) into a Turso (libSQL) database so the
+   Telegram Mini App feed (backend/telegram/tgcloud) can serve banks from it.
+   The web frontend is a pure static site and needs none of this - no token
+   ever ships to a browser.
 
    Zero dependencies - uses Node 18+ global fetch against POST /v2/pipeline.
 
@@ -144,7 +145,6 @@ async function execBatch(statements, label) {
     try {
       (await pipeline(chunk)).forEach(r => { affected += r.affectedRowCount || 0; });
     } catch (err) {
-      const first = chunk[0];
       throw new Error('[' + label + '] batch at statement ' + i + ': ' + err.message);
     }
   }
@@ -152,6 +152,7 @@ async function execBatch(statements, label) {
 }
 
 /* ---------- schema ---------- */
+/* Bank tables (read by the Mini App feed via tgcloud/endpoints) ... */
 const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS papers (
     exam TEXT NOT NULL,
@@ -180,7 +181,55 @@ const SCHEMA = [
   )`,
   'CREATE INDEX IF NOT EXISTS idx_questions_exam_year ON questions (exam, year)',
   'CREATE INDEX IF NOT EXISTS idx_questions_exam_subject ON questions (exam, subject)',
-  'CREATE INDEX IF NOT EXISTS idx_questions_exam_chapter ON questions (exam, chapter)'
+  'CREATE INDEX IF NOT EXISTS idx_questions_exam_chapter ON questions (exam, chapter)',
+  /* ... and the user tables (docs/turso.md section 3) that the Telegram
+     serverless backend writes on every Mini App fetch (tgcloud/lib/users.js)
+     and that the future web backend will write too. The browser never
+     touches these. Without them every getMeta/getQuestions call would fail
+     with "no such table: users" - so they are part of the base schema. */
+  `CREATE TABLE IF NOT EXISTS users (
+    id         TEXT PRIMARY KEY,
+    tg_id      INTEGER UNIQUE,
+    email      TEXT,
+    name       TEXT NOT NULL,
+    username   TEXT DEFAULT '',
+    source     TEXT NOT NULL DEFAULT 'telegram',
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE TABLE IF NOT EXISTS attempts (
+    user_id  TEXT NOT NULL,
+    uid      TEXT NOT NULL,
+    exam     TEXT,
+    subject  TEXT,
+    chapter  TEXT,
+    correct  INTEGER NOT NULL,
+    mode     TEXT NOT NULL,
+    ts       INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_attempts_user_ts ON attempts(user_id, ts)',
+  'CREATE INDEX IF NOT EXISTS idx_attempts_user_chapter ON attempts(user_id, chapter)',
+  `CREATE TABLE IF NOT EXISTS bookmarks (
+    user_id TEXT NOT NULL,
+    uid     TEXT NOT NULL,
+    ts      INTEGER NOT NULL,
+    PRIMARY KEY (user_id, uid)
+  )`,
+  `CREATE TABLE IF NOT EXISTS results (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id    TEXT NOT NULL,
+    test_id    TEXT,
+    title      TEXT,
+    score      INTEGER NOT NULL,
+    max_score  INTEGER NOT NULL,
+    duration_s INTEGER,
+    ts         INTEGER NOT NULL
+  )`,
+  'CREATE INDEX IF NOT EXISTS idx_results_user_ts ON results(user_id, ts)',
+  `CREATE TABLE IF NOT EXISTS streak_days (
+    user_id TEXT NOT NULL,
+    day     TEXT NOT NULL,
+    PRIMARY KEY (user_id, day)
+  )`
 ];
 
 /* ---------- corpus collection ---------- */
@@ -271,7 +320,7 @@ async function main() {
   console.log('  creating schema (if missing)...');
   await execBatch(SCHEMA.map(sql => ({ sql, args: [] })), 'schema');
   if (opts.schemaOnly) {
-    console.log('Schema created. Done in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's.');
+    console.log('Schema created (bank + user tables). Done in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's.');
     return;
   }
 
@@ -296,9 +345,10 @@ async function main() {
   console.log('  DB totals: ' + verify.rows[0][0] + ' papers, ' + Number(verify.rows[0][1]).toLocaleString() + ' questions');
   console.log('');
   console.log('Next steps:');
-  console.log('  1. turso db tokens create tilexam --read-only     # browser (read-only) token');
-  console.log('  2. put url + readToken in frontend/src/turso-config.ts and set enabled: true');
-  console.log('  3. deploy - data.ts now serves year banks from this DB with static fallback');
+  console.log('  1. Telegram Mini App: fill backend/telegram/tgcloud/lib/turso-config.js locally');
+  console.log('     (TURSO_DATABASE_URL + WRITE token + ADMIN_ID), then: npx tgcloud push');
+  console.log('  2. The web frontend needs nothing - it serves the static shards and no');
+  console.log('     token ever ships to the browser.');
 }
 
 main().catch(err => {

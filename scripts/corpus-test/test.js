@@ -22,8 +22,9 @@
      - frontend/dist/turso.js unit tests against a mocked /v2/pipeline
      - importer --dry-run collects exactly the papers/questions
        present in frontend/data/banks + frontend/data/general-*.json
-     - every page loading dist/data.js also loads dist/turso-config.js
-       and dist/turso.js                                      (page coverage)
+     - every WEB page loading dist/data.js also loads dist/turso-config.js
+       and dist/turso.js                                      (page coverage;
+       tg.html is exempt - the Mini App feeds through serverless endpoints)
      - data.ts contains the DB-first + static-fallback contract (wiring)
 
    DUAL LAYOUT: resolves the restructured tree (frontend/src -> frontend/dist,
@@ -431,7 +432,7 @@ function importerGate() {
   return { expPapers, expQuestions, gotPapers, gotQuestions, ok: true };
 }
 
-/* ---------- 4. page coverage: data pages must ship the Turso layer ---------- */
+/* ---------- 4. page coverage: web data pages must ship the Turso layer ---------- */
 function pageCoverage() {
   let withData = 0, ok = 0;
   const pageDirs = [];
@@ -440,6 +441,12 @@ function pageCoverage() {
   for (const [dir, label] of pageDirs) {
     for (const f of fs.readdirSync(dir).sort()) {
       if (!f.endsWith('.html')) continue;
+      /* tg.html is the Telegram Mini App shell: its question feed comes ONLY
+         through the bot's serverless endpoints (tg-app.js -> Serverless.call),
+         and data.js is loaded there for MX.Bank chapter metadata only. The
+         browser Turso layer would be dead weight on that page, so it is
+         exempt from the turso-config + turso coverage rule. */
+      if (f === 'tg.html') continue;
       const html = fs.readFileSync(path.join(dir, f), 'utf8');
       const usesData = html.indexOf('dist/data.js') >= 0 || html.indexOf('js/data.js') >= 0;
       if (!usesData) continue;
@@ -482,7 +489,7 @@ function wiringGate() {
     : 'MISMATCH - see failures'));
 
   const pg = pageCoverage();
-  console.log('  page coverage         : ' + pg.ok + '/' + pg.withData + ' pages load turso-config + turso alongside data');
+  console.log('  page coverage         : ' + pg.ok + '/' + pg.withData + ' web pages load turso-config + turso alongside data (tg.html exempt)');
 
   const wire = wiringGate();
   console.log('  data wiring           : ' + (wire.missing.length ? 'MISSING contract strings' : 'DB-first + static fallback contract present'));
