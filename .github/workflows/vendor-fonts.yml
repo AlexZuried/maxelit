@@ -2,9 +2,13 @@ name: Vendor webfonts (C7)
 
 # Completes font self-hosting: downloads the three families (Manrope,
 # Instrument Sans, Fragment Mono) as latin-subset variable woff2 files,
-# generates vendor/fonts/fonts.css, and swaps the Google Fonts <link> block
-# in every HTML page for the self-hosted stylesheet. After this runs the site
-# makes zero third-party font requests.
+# generates frontend/vendor/fonts/fonts.css, and swaps the Google Fonts <link>
+# block in every HTML page for the self-hosted stylesheet. After this runs the
+# site makes zero third-party font requests.
+#
+# Post-restructure layout (docs/DEPLOYMENT.md §6): pages and the vendor dir
+# live under frontend/, so the commit step stages frontend/vendor/fonts and
+# frontend/*.html.
 #
 # Auto-runs when the font scripts change; also re-runnable by hand:
 # Actions tab -> Vendor webfonts (C7) -> Run workflow.
@@ -49,7 +53,7 @@ jobs:
         run: |
           git config user.name "maxelit-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add vendor/fonts *.html
+          git add frontend/vendor/fonts frontend/*.html
           if git diff --cached --quiet; then
             echo "Nothing to commit - fonts already vendored."
           else

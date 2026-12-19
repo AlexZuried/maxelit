@@ -1,16 +1,21 @@
 name: CI
 
 # corpus-render (P2-a): renders every text field of the full question bank
-#   through js/math.js - fails on KaTeX parse errors, textbackslash escape
-#   leaks, new bare-\frac literals, or > 25 renderer fallbacks (the same
-#   gates validated locally by scripts/corpus-test/test.js).
-# bank-integrity: validates data/banks/index.json against the shard files
-#   (scripts/ci/check-bank.mjs) so a missing/corrupt shard or a stale
-#   manifest can never deploy - data.js would show users the
-#   "question bank failed to load" banner instead.
+#   through the math renderer - fails on KaTeX parse errors, textbackslash
+#   escape leaks, new bare-\frac literals, or > 25 renderer fallbacks (the
+#   same gates validated locally by scripts/corpus-test/test.js).
+# bank-integrity: validates frontend/data/banks/index.json against the shard
+#   files (scripts/ci/check-bank.mjs) so a missing/corrupt shard or a stale
+#   manifest can never deploy - data.ts would show users the "question bank
+#   failed to load" banner instead.
+#
+# Post-restructure (docs/DEPLOYMENT.md §6): the corpus-render job builds
+# frontend/src/*.ts to frontend/dist first - test.js loads the BUILT
+# frontend/dist/*.js (math.js, turso.js), which the checkout alone no longer
+# contains.
 #
 # No `paths:` filter on purpose: required status checks must run on every
-# pull request, otherwise PRs that don't touch js/data hang on "Expected".
+# pull request, otherwise PRs that don't touch the data hang on "Expected".
 
 on:
   pull_request:
@@ -40,6 +45,8 @@ jobs:
           cache-dependency-path: scripts/corpus-test/package-lock.json
       - name: Install test deps
         run: npm ci --prefix scripts/corpus-test
+      - name: Build frontend
+        run: npx -y esbuild frontend/src/*.ts --outdir=frontend/dist
       - name: Corpus render gate
         run: node scripts/corpus-test/test.js
 
