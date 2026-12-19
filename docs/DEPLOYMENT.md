@@ -73,8 +73,10 @@ Once set, protect `main` and require these checks (both exist in `ci.yml`):
   KaTeX parse errors and renderer fallbacks
 - `bank-integrity` — validates the bank manifest against the shard files so a
   stale manifest cannot deploy
+- `telegram-tests` (recommended when wiring CI) — run `npm run test:telegram`;
+  these are local fixture/SDK-double tests and require no production credentials
 
-## 4. Turso (questions + later user data)
+## 4. Turso (questions) + Serverless SQLite (Telegram progress)
 
 Read-side source with static-shard fallback (`docs/turso.md`). Bulk import is
 zero-dependency:
@@ -86,9 +88,11 @@ node scripts/turso/upload.mjs --schema-only   # tables + indexes
 node scripts/turso/upload.mjs                 # full corpus upsert (idempotent)
 ```
 
-The Telegram backend (see `docs/telegram.md`) adds the user tables and the
-`ADMIN_ID` count gate; keep one read-only token in the browser config and
-write tokens server-side only.
+The Telegram backend (see `docs/telegram.md`) reads questions from Turso and
+stores Telegram profiles/attempts/XP/levels in Serverless SQLite. Keep all
+Turso tokens and the account-ID secret server-side only; the Mini App receives
+no database credentials.  Apply the additive Serverless schema only through an
+explicit reviewed `npx tgcloud migrate` operation.
 
 ## 5. Fonts + KaTeX (already self-hosted)
 

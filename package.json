@@ -5,6 +5,7 @@
   "scripts": {
     "build": "esbuild frontend/src/*.ts --outdir=frontend/dist",
     "check": "tsc --noEmit -p tsconfig.json",
+    "test:telegram": "node scripts/ci/test-telegram.mjs && node --experimental-vm-modules scripts/ci/test-telegram-users.mjs",
     "tg:login": "cd backend/telegram && tgcloud login",
     "tg:status": "cd backend/telegram && tgcloud status",
     "tg:diff": "cd backend/telegram && tgcloud diff",
