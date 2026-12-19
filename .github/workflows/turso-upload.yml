@@ -1,0 +1,90 @@
+name: Turso corpus upload
+
+# One-off importer for the question corpus (scripts/turso/upload.mjs):
+# uploads frontend/data/banks/**.json + frontend/data/general-*.json into the
+# Turso (libSQL) database so the Telegram Mini App backend and the site's
+# DB-first read path can serve banks from it (static shards stay the fallback).
+#
+# Runs ONLY on manual dispatch - the corpus changes rarely and every run uses
+# the database write token. First-ever run: mode = "schema-only". Then "full"
+# (scope with exam/year, or run once per exam). Idempotent: papers/questions
+# are upserted, user tables are never touched.
+#
+# Secrets (repo Settings -> Secrets and variables -> Actions):
+#   TURSO_DATABASE_URL  - the DB HTTP url  (turso db show tilexam --http-url)
+#   TURSO_AUTH_TOKEN    - a WRITE token    (turso db tokens create tilexam)
+# The values are referenced by NAME only: they never appear in this file, the
+# repo, or the run logs (GitHub masks secret values automatically).
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "schema-only: create tables/indexes and stop. dry-run: count what would be uploaded, send nothing. full: schema + corpus upsert (idempotent)."
+        type: choice
+        options:
+          - schema-only
+          - dry-run
+          - full
+        default: schema-only
+      exam:
+        description: 'Optional: one exam only - exact manifest key, e.g. "JEE Main", "JEE Advanced", "NEET", "SSC CGL", "IBPS PO", "RRB NTPC", "CUET", "UPSC Prelims"'
+        type: string
+        required: false
+      year:
+        description: "Optional: one year only (e.g. 2025)"
+        type: string
+        required: false
+      wipe:
+        description: "full mode only: DELETE existing papers/questions rows first (user tables are NOT touched)"
+        type: boolean
+        default: false
+      batch:
+        description: "Statements per HTTP call (default 100)"
+        type: string
+        required: false
+        default: "100"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: turso-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 1
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 20
+
+      # The importer is zero-dependency (Node 18+ global fetch) - no npm install.
+      - name: Upload corpus to Turso
+        env:
+          TURSO_DATABASE_URL: ${{ secrets.TURSO_DATABASE_URL }}
+          TURSO_AUTH_TOKEN: ${{ secrets.TURSO_AUTH_TOKEN }}
+          MODE: ${{ inputs.mode }}
+          EXAM: ${{ inputs.exam }}
+          YEAR: ${{ inputs.year }}
+          WIPE: ${{ inputs.wipe }}
+          BATCH: ${{ inputs.batch }}
+        run: |
+          FLAGS=()
+          case "$MODE" in
+            dry-run)     FLAGS+=(--dry-run);;
+            schema-only) FLAGS+=(--schema-only);;
+          esac
+          if [ -n "$EXAM" ]; then FLAGS+=(--exam "$EXAM"); fi
+          if [ -n "$YEAR" ]; then FLAGS+=(--year "$YEAR"); fi
+          if [ "$MODE" = "full" ] && [ "$WIPE" = "true" ]; then FLAGS+=(--wipe); fi
+          FLAGS+=(--batch "${BATCH:-100}")
+          node scripts/turso/upload.mjs "${FLAGS[@]}"

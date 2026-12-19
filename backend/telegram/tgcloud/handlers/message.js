@@ -11,7 +11,7 @@ import { isAdmin } from '../lib/turso-config.js';
 import { configured, query } from '../lib/turso.js';
 
 /* Must match the Mini App URL set in BotFather (step 7 of docs/telegram.md). */
-const MINI_APP_URL = 'https://tilexam.pages.dev/tg.html';
+const MINI_APP_URL = 'https://maxelit.pages.dev/tg.html';
 
 const APP_KEYBOARD = {
   inline_keyboard: [[
