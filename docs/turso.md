@@ -2,12 +2,13 @@
 
 Tilexam keeps its question bank and all user data in a [Turso](https://turso.tech)
 (libSQL) database. This guide takes you from zero to a loaded, verified
-database that serves the web frontend, the Telegram Mini App backend, and the
-future web backend.
+database that serves the Telegram Mini App backend (and the future web
+backend). The web frontend itself stays static — it never talks to the
+database and ships no credentials.
 
 Companion docs: `docs/telegram.md` (Mini App + Telegram serverless backend),
 `docs/DEPLOYMENT.md` (Cloudflare Pages), `frontend/src/turso-config.ts`
-(frontend connection).
+(frontend config — committed disabled, see §4).
 
 > If your existing database is still named `maxelit` (created before the
 > tilexam rename), either keep using its URL in `TURSO_DATABASE_URL` as-is, or
@@ -16,24 +17,31 @@ Companion docs: `docs/telegram.md` (Mini App + Telegram serverless backend),
 
 ## How Tilexam uses Turso
 
-Three consumers, two tokens:
+Two consumers, one token:
 
 | Consumer | Reads | Writes | Token |
 | --- | --- | --- | --- |
-| Browser (web + Mini App) | bank tables (`papers`, `questions`) via `frontend/src/turso.ts` | nothing | **read-only** — public, lives in `frontend/src/turso-config.ts` |
 | Telegram serverless backend (`backend/telegram/tgcloud/`) | bank + user tables | user tables (`users`, `attempts`, `bookmarks`, `results`, `streak_days`) | **write** — `tgcloud/lib/turso-config.js`, filled locally, never committed |
 | Web backend (later) | bank + user tables | user tables | **write** — server env only |
 
-Content delivery never *depends* on the DB. The static shards under
-`frontend/data/banks/` are the primary source; when the DB is disabled,
-unreachable, or missing a year, `frontend/src/data.ts` silently falls back to
-the shards — the site never breaks because of the database.
+Nothing in a browser ever holds a Turso token:
+
+- the **web pages** serve the static shards under `frontend/data/banks/`
+  directly (`frontend/src/turso-config.ts` stays `enabled: false`);
+- the **Telegram Mini App** fetches questions through the bot's serverless
+  endpoints, which hold the write token inside the isolate — the browser only
+  ever holds Telegram's own signed initData.
 
 ```
-browser ──► frontend/src/turso.ts ──► Turso HTTP API (/v2/pipeline)
-                │  ok  ──► questions rendered from DB
-                └─ fail ──► frontend/data/banks/<exam>/<year>.json (static, always works)
+Telegram Mini App ──► Telegram Serverless (initData-verified endpoints)
+                          │  write token, server-side only
+                          ▼
+                        TURSO  ◄── bulk importer (GitHub Actions, repo secrets)
 ```
+
+Content delivery never *depends* on the DB. The static shards under
+`frontend/data/banks/` are the primary source for the web pages — the site
+never breaks because of the database.
 
 ## 1. Create the database and tokens
 
@@ -44,12 +52,12 @@ turso auth login
 turso db create tilexam
 turso db show tilexam --http-url            # -> https://tilexam-<org>.turso.io
 turso db tokens create tilexam              # WRITE token - keep secret, server/CLI only
-turso db tokens create tilexam --read-only  # READ token - safe to ship in the browser
 ```
 
-Put both tokens somewhere safe now; the write token is configured as a backend
-secret in step 5, the read-only token goes into `frontend/src/turso-config.ts`
-in step 4.
+Put the write token somewhere safe now: it is configured as the repo secret
+for the **Turso corpus upload** workflow (§2) and goes into
+`tgcloud/lib/turso-config.js` in §5. There is no read-only token in this
+architecture — no browser ever reads the database directly.
 
 ## 2. Load the corpus
 
@@ -99,8 +107,13 @@ papers(exam, year, paper_id, title, date, languages, listed, subject_counts, pdf
 questions(uid, exam, year, paper_id, subject, number, chapter, type, difficulty, data)       -- PK uid
 ```
 
-`questions.data` holds the raw source-format question JSON; the client rebuilds
-bank files from it and feeds them through the same normalization as static
+…plus the **user tables from §3** (`users`, `attempts`, `bookmarks`,
+`results`, `streak_days`) in the same run — `--schema-only` is enough. A fresh
+database is therefore Mini-App-ready after a single importer pass: the first
+Mini App fetch upserts into `users` without a "no such table" failure.
+
+`questions.data` holds the raw source-format question JSON; the Mini App
+rebuilds the display shape from it through the same normalization as static
 files, so behavior (answer recovery, chapters, marks) is identical.
 
 **CI gate.** The corpus harness (`scripts/corpus-test/test.js`) dry-runs the
@@ -112,13 +125,17 @@ unit-tests the client against a mocked `/v2/pipeline`. (It loads the built
 `frontend/dist/*.js` — run the esbuild build step first; see
 `docs/DEPLOYMENT.md`.)
 
-## 3. Add the user tables (for the backends)
+## 3. The user tables (for the backends)
 
 The browser never touches these; they exist for the Telegram serverless
 backend and the future web backend (`docs/telegram.md` has the full endpoint
 contract). No foreign keys anywhere — app-level integrity only, because the
 Telegram serverless runtime has no npm and we keep one zero-dependency
 `fetch`-based client for every plane.
+
+**The bulk importer (§2) creates every table below automatically** — the SQL
+is the reference; apply it manually only when working from a SQL console.
+Every statement is `IF NOT EXISTS`, safe to re-run.
 
 ```sql
 CREATE TABLE IF NOT EXISTS users (
@@ -171,30 +188,23 @@ CREATE TABLE IF NOT EXISTS streak_days (
 ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';
 ```
 
-Apply them once from any machine that has the write token (Turso SQL console
-or your own script); every statement is `IF NOT EXISTS`, safe to re-run.
-
 Idempotency rule for writers: attempt inserts carry the client `ts`; a
 duplicate `(user_id, uid, ts, mode)` is a no-op (check-before-insert inside the
 same pipeline batch, or a `WHERE NOT EXISTS` statement). Safe under
 at-most-once task semantics and flaky networks.
 
-## 4. Point the frontend at the DB
+## 4. The web frontend stays static (no token)
 
-Edit `frontend/src/turso-config.ts`:
+`frontend/src/turso-config.ts` is committed with `enabled: false` and empty
+values — and that is its steady state. The web pages serve the shards under
+`frontend/data/banks/` directly; `frontend/src/turso.ts` (the browser read
+path) is kept only as an optional future path and ships inert. Nothing
+database-related — no URL, no token — is shipped to any browser, and
+`tg.html` does not even load the Turso scripts: its feed runs exclusively
+through the bot's serverless endpoints (see `docs/telegram.md`).
 
-```ts
-window.MX_TURSO_CONFIG = {
-  enabled: true,
-  url: 'https://tilexam-<org>.turso.io',
-  readToken: '<read-only token>'
-};
-```
-
-Only the **read-only** token goes here — it is shipped to every visitor and can
-never modify data. Committing it is fine (the question bank is public anyway);
-if you prefer not to commit it, keep `enabled: false` in git and inject the
-values at deploy time.
+If you ever want the DB-first read path for the web after all, flip
+`enabled: true` and fill the URL + a **read-only** token — until then, don't.
 
 ## 5. Point the backends at the DB
 
@@ -212,9 +222,9 @@ token stored server-side — never in repo code, never in the client.
 
 ## 6. Verify
 
-- Open any year paper (e.g. `pyq.html`) — the Network tab shows a single
-  `POST /v2/pipeline` request instead of
-  `frontend/data/banks/<exam>/<year>.json` (public URL `/data/banks/...`).
+- Open any year paper (e.g. `pyq.html`) — the Network tab shows the static
+  shard load (`/data/banks/...`) and **no** database call: the browser has
+  nothing to call with.
 - Admin panel → **Database** tab shows connection status, row counts, and lets
   you test the write token.
 - Open `tg.html` inside Telegram (via the bot's /practice button) — the feed
@@ -253,18 +263,18 @@ commits):
 Add `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` (write token) as repository
 secrets. If the secrets are absent the step is skipped and nothing changes.
 
-## CORS note
+## CORS note (optional browser read path only)
 
-Turso's SQL-over-HTTP endpoint is reachable from browsers (that is how
-`frontend/src/turso.ts` reads it). If your group/firewall settings ever block
-browser-origin requests, the read path simply falls back to the static shards —
-check the console for `Tilexam: Turso unavailable ... falling back to static
-shard`.
+The web frontend and the Mini App never call Turso, so CORS never comes up in
+normal operation. If you ever flip `frontend/src/turso-config.ts` on (the
+optional direct read path in `frontend/src/turso.ts`), Turso's SQL-over-HTTP
+endpoint is reachable from browsers; any failure falls back to the static
+shards (console: `Tilexam: Turso unavailable ... falling back to static
+shard`).
 
 ## Security summary
 
 | Token | Where it lives | Grants |
 | --- | --- | --- |
-| Read-only token | `frontend/src/turso-config.ts` (public) | SELECT only |
-| Write token | `backend/telegram/tgcloud/lib/turso-config.js` (deployed isolate) / repo secrets / admin sessionStorage | INSERT/UPDATE/DELETE |
-| Write token in browser | sessionStorage only, entered at runtime | full access - never commit it |
+| Write token | repo secrets (Turso corpus upload workflow) / `backend/telegram/tgcloud/lib/turso-config.js` (deployed isolate) / admin sessionStorage | INSERT/UPDATE/DELETE — filled copies never committed, never shipped to a browser |
+| Write token in browser | sessionStorage only, entered at runtime by the admin | full access - never commit it |

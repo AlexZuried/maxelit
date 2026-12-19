@@ -39,7 +39,7 @@ What runs where:
 
 | Data | Lives on | Served by |
 | --- | --- | --- |
-| Question corpus | Shards on Pages (`frontend/data/banks/`) + bank tables in Turso | Web pages read shards directly (Turso read-only fallback); **tg.html fetches 8 per page through `getQuestions`** — the one backend-proxied content path, Telegram-gated |
+| Question corpus | Shards on Pages (`frontend/data/banks/`) + bank tables in Turso | Web pages read shards directly (static only — no DB token in any browser); **tg.html fetches 8 per page through `getQuestions`** — the one backend-proxied content path, Telegram-gated |
 | Users (user_id + username) | Turso `users` | Serverless (upserted on every feed fetch — the auto-verify flow) and later the web backend |
 | Attempts, bookmarks, results, streak days | Turso (write-mostly, small rows) | Serverless endpoints |
 | Bot-local counters (per-chat usage, spam dampers) | Telegram's built-in `schema.js` SQLite | sdk/db |
@@ -84,7 +84,7 @@ backend/telegram/
    │  ├─ getQuestions.js   # 8-per-page feed, Telegram-gated, counts admin-only
    │  └─ getMeta.js        # exam metadata; per-exam counts admin-only
    ├─ handlers/
-   │  └─ message.js        # /start /practice /id /stats
+   │  └─ message.js        # /start /practice /help /id /stats
    ├─ lib/
    │  ├─ turso.js          # zero-dependency Turso /v2/pipeline client
    │  ├─ turso-config.js   # credentials + ADMIN_ID — committed EMPTY, filled locally
@@ -126,15 +126,17 @@ counts — and the COUNT queries never even run for them.
 Inside the isolate, every Turso call goes through one zero-dependency client
 (`tgcloud/lib/turso.js`, shipped): SDK `fetch` → `POST {url}/v2/pipeline`,
 with `pipeline()`, `query()`, `execBatch()` and the `q()` statement builder —
-the same wire protocol as `frontend/src/turso.ts` (browser) and
-`scripts/turso/upload.mjs` (importer).
+the same wire protocol as `scripts/turso/upload.mjs` (importer).
 
-Why a write token in the backend and nothing in the Mini App:
+Why a write token in the backend and nothing in any browser:
 
 | Token | Where | Grants |
 | --- | --- | --- |
-| read-only | `frontend/src/turso-config.ts` (browser, web plane) | bank tables only |
 | write | `backend/telegram/tgcloud/lib/turso-config.js` (deployed isolate only) | bank + user tables |
+
+The web frontend and the Mini App carry no Turso credentials at all — the
+frontend serves static shards, the Mini App calls `Serverless.call`
+endpoints, and `frontend/src/turso-config.ts` stays disabled.
 
 The values never appear in the Mini App bundle, in `git`, or in a response
 body. (To pull future repo updates of this file first run:
@@ -200,6 +202,8 @@ HTTPS URL to protect and the call is bound to the user's Telegram session.
   (`u_tg_<id>`, display name and **username** refreshed on conflict).
 - One-time migration for databases created before the username column:
   `ALTER TABLE users ADD COLUMN username TEXT DEFAULT '';`
+  (Fresh databases created by `scripts/turso/upload.mjs` already include
+  `users` with the `username` column — see `docs/turso.md` §3.)
 
 **Next-phase contract** (user progress — identical shape for the later web
 backend, so the frontend only swaps its base URL when it arrives):
@@ -278,6 +282,9 @@ Telegram user → bot menu button / /practice inline button
   → 8 questions rendered with the site's own MX.UI renderers
 ```
 
+- **No Turso code on the Mini App page**: `tg.html` loads `utils/data/ui/
+  tg-app` only — no `turso.js`, no `turso-config.js`. The feed comes from the
+  serverless endpoints; nothing database-related ships to the browser.
 - **Outside Telegram** (plain browser visit) `window.Telegram.WebApp.initData`
   is empty → the page shows its "Telegram only" lock screen and performs zero
   endpoint calls. There is **no static-shard fallback** on purpose — the gated
@@ -305,10 +312,22 @@ npx tgcloud push       # deploy code (tgcloud/ modules + tgcloud.jsonc)
 npx tgcloud migrate    # apply schema.js to the built-in SQLite
 ```
 
-The message handler ships four commands: `/start` and `/practice` (Mini App
-button), `/id` (prints your numeric Telegram user id — put it into `ADMIN_ID`
-to become the admin) and `/stats` (per-exam question counts, **admin only** —
-everyone else gets a polite refusal).
+The message handler ships five commands: `/start` and `/practice` (Mini App
+button), `/help` (lists every command and shows the Mini App button), `/id`
+(prints your numeric Telegram user id — put it into `ADMIN_ID` to become the
+admin) and `/stats` (per-exam question counts, **admin only** — everyone else
+gets a polite refusal).
+
+Optionally make the commands show up in Telegram's own command menu
+(BotFather → your bot → Edit Bot → Commands, or `/setcommands`):
+
+```
+start - Open the practice app
+practice - Open the question feed (8 per page)
+help - List bot commands
+id - Show your Telegram user id
+stats - Question counts (admin only)
+```
 
 Checklist:
 
@@ -316,6 +335,7 @@ Checklist:
 | --- | --- |
 | Bot → /practice → button | Mini App opens tg.html; badges show counts **for the admin only** |
 | Tab switch / page Next | 8 questions render; admin: "Page X of Y · N questions · 8 per page"; others: "Page X · 8 per page" |
+| /help | lists every command and shows the Mini App button |
 | First fetch | your Telegram identity lands in Turso `users` (tg_id row **with username**) |
 | /id | replies with your numeric Telegram user id |
 | /stats | per-exam counts — admin only; everyone else: "Question counts are visible to the admin only." |
@@ -362,7 +382,7 @@ Constraints that shape the code (Dec 8 2026 spec):
 
 | Phase | Ships | Notes |
 | --- | --- | --- |
-| 1 | **Shipped:** Mini App feed — `frontend/tg.html` + `getQuestions`/`getMeta` against Turso; Telegram identity upsert (user_id + username); `/start` `/practice` `/id` `/stats` handler; ADMIN_ID count gating | Web pages keep static shards |
+| 1 | **Shipped:** Mini App feed — `frontend/tg.html` + `getQuestions`/`getMeta` against Turso; Telegram identity upsert (user_id + username); `/start` `/practice` `/help` `/id` `/stats` handler; ADMIN_ID count gating | Web pages keep static shards |
 | 1b | attempts / bookmarks / results endpoints (contract above) | Idempotent writes; streaks light up |
 | 2 | `tasks/` reminders, leaderboard read endpoint | Advisory; cron via `schedules` |
 | 3 | Web backend with the same contract, `users` rows linked `tg_id ↔ email` | Web + Telegram share one progress file |
