@@ -1,4 +1,4 @@
-/* Maxelit - charts.js
+/* Tilexam - charts.js
    Tiny dependency-free canvas charts (donut + line) with DPR scaling. */
 'use strict';
 

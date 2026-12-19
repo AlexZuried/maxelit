@@ -1,4 +1,4 @@
-/* Maxelit - ui.js
+/* Tilexam - ui.js
    UI kit: icons, theme, nav, toasts, modals, shared question renderers,
    scroll reveal. Depends on utils.js, auth.js (optional data.js). */
 'use strict';
@@ -422,7 +422,7 @@
 
   /* F-5/P4: report a wrong answer or broken figure straight to the repo -
      21,906 questions with partially inferred keys need a user quality loop. */
-  const REPORT_URL = 'https://github.com/alexzuried/maxelit/issues/new';
+  const REPORT_URL = 'https://github.com/alexzuried/tilexam/issues/new';
 
   function reportBtn(uid, q) {
     const a = document.createElement('a');

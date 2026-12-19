@@ -1,4 +1,4 @@
-/* Maxelit - auth-page.js
+/* Tilexam - auth-page.js
    Login and register forms with inline validation, password visibility
    toggle and redirect back to the page that required login. */
 'use strict';
@@ -60,7 +60,7 @@
           email: $('#reg-email').value,
           password: pwd
         });
-        MX.UI.toast('Account created. Welcome to Maxelit!', 'success');
+        MX.UI.toast('Account created. Welcome to Tilexam!', 'success');
         window.location.href = nextUrl();
       } catch (err) {
         setError(err.message);

@@ -1,4 +1,4 @@
-/* Maxelit - data.js (v2)
+/* Tilexam - data.js (v2)
    Two-tier question bank:
    - Tier 1 (eager): small banks like data/general_questions.json, loaded on every visit.
    - Tier 2 (lazy): large per-exam-year chunks under data/banks/ described by the
@@ -280,7 +280,7 @@
             return data;
           })
           .catch(err => {
-            console.info('Maxelit: Turso unavailable for', url, '- falling back to static shard.', err && err.message);
+            console.info('Tilexam: Turso unavailable for', url, '- falling back to static shard.', err && err.message);
             return fetchJSON(url);
           })
       : fetchJSON(url))
@@ -291,7 +291,7 @@
       })
       .catch(err => {
         inflight.delete(url);
-        console.warn('Maxelit: could not load', url, err);
+        console.warn('Tilexam: could not load', url, err);
         /* P3-a: surface the failure - an empty practice set used to be silent */
         failedFiles.set(url, custom);
         renderFailureBanner();
@@ -336,7 +336,7 @@
       })
       .catch(err => {
         inflight.delete(key);
-        console.info('Maxelit: Turso has no bank for', exam, year, '-', err && err.message);
+        console.info('Tilexam: Turso has no bank for', exam, year, '-', err && err.message);
       });
     inflight.set(key, prom);
     return prom;
@@ -791,13 +791,13 @@
     const [examsRes, mocksRes, manifestRes, ...bankRes] = results;
 
     if (examsRes.status === 'fulfilled') coreExamMeta = (examsRes.value.exams || []);
-    else console.warn('Maxelit: could not load exams.json', examsRes.reason);
+    else console.warn('Tilexam: could not load exams.json', examsRes.reason);
 
     if (manifestRes.status === 'fulfilled') {
       manifest = manifestRes.value;
       applyDataVersion(manifest);
     }
-    else console.warn('Maxelit: no bank manifest (data/banks/index.json) - lazy banks unavailable. Run scripts/split_bank.py to generate it.');
+    else console.warn('Tilexam: no bank manifest (data/banks/index.json) - lazy banks unavailable. Run scripts/split_bank.py to generate it.');
 
     EAGER_BANKS.forEach((f, i) => {
       if (bankRes[i].status === 'fulfilled') registerFile(f, bankRes[i].value, false);

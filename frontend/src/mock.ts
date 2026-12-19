@@ -1,4 +1,4 @@
-/* Maxelit - mock.js
+/* Tilexam - mock.js
    Mock tests: listing page + timed test runner with countdown, question
    palette, mark-for-review, auto-submit, resume and detailed result analysis.
    Papers are materialized (and lazy bank files loaded) when Start is pressed;
@@ -87,7 +87,7 @@
         return;
       }
       run = loadState();
-      document.title = def.title + ' - Maxelit';
+      document.title = def.title + ' - Tilexam';
       if (run.submitted) {
         submitted = true;
         questions = [];
@@ -99,7 +99,7 @@
           run.deadline = Date.now();
           submit(true);
         } catch (e) {
-          console.warn('Maxelit: could not grade expired attempt', e);
+          console.warn('Tilexam: could not grade expired attempt', e);
           store.remove(stateKey(def.id));
           run = { started: false, deadline: Date.now() + def.duration_minutes * 60000, answers: {}, marked: [], idx: 0, submitted: false };
           renderInstructions(false);

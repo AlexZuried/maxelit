@@ -1,4 +1,4 @@
-/* Maxelit - engine.js
+/* Tilexam - engine.js
    PracticeSession: interactive MCQ engine with instant verification,
    explanations, score tracking, keyboard shortcuts and a session summary.
    Supports mcq, mcqm (multi-correct), integer (numeric) and self-assessed types. */

@@ -1,4 +1,4 @@
-/* Maxelit - admin.js
+/* Tilexam - admin.js
    Admin panel: question management (schema v2), mock test builder,
    exam categories and user administration. Core data files are read-only;
    admin edits live in localStorage and merge on top of the core bank.
@@ -31,7 +31,7 @@
           '<div class="empty-ic">' + icon('settings', 26) + '</div>' +
           '<h3 style="margin-bottom:8px">Admin access required</h3>' +
           '<p class="muted" style="max-width:46ch;margin:0 auto 8px">Log in with an administrator account to manage questions, mock tests, categories and users.</p>' +
-          '<p class="small muted" style="max-width:52ch;margin:0 auto 20px">Admin accounts are not seeded for visitors. The site owner runs the one-time bootstrap - open <code>login.html#bootstrap</code> once on their device - and then logs in with the owner credentials (for the demo instance: <code>admin@maxelit.com</code> / <code>Admin@123</code>).</p>' +
+          '<p class="small muted" style="max-width:52ch;margin:0 auto 20px">Admin accounts are not seeded for visitors. The site owner runs the one-time bootstrap - open <code>login.html#bootstrap</code> once on their device - and then logs in with the owner credentials (for the demo instance: <code>admin@tilexam.com</code> / <code>Admin@123</code>).</p>' +
           '<div class="flex" style="justify-content:center">' +
           '<a class="btn btn--primary" href="login.html?next=admin.html">Log in as admin</a>' +
           '<a class="btn btn--ghost" href="index.html">Back to home</a></div></div>';
@@ -667,7 +667,7 @@
       '<div id="db-status">' + dbStatusHTML() + '</div>' +
 
       '<h4 style="margin:24px 0 8px">Write access</h4>' +
-      '<p class="small muted" style="margin-bottom:10px">Publishing needs a <b>write token</b> (<code>turso db tokens create maxelit</code>). ' +
+      '<p class="small muted" style="margin-bottom:10px">Publishing needs a <b>write token</b> (<code>turso db tokens create tilexam</code>). ' +
       'It lives in sessionStorage for this tab session only and is never stored on disk or committed.</p>' +
       '<div class="flex flex-wrap" style="gap:10px;margin-bottom:10px">' +
       '<input class="input grow" id="db-token" type="password" placeholder="eyJhbGciOi... paste write token" autocomplete="off" style="min-width:260px">' +

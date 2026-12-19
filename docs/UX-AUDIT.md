@@ -1,4 +1,4 @@
-# Maxelit UX Audit — December 2026
+# Tilexam UX Audit — December 2026
 
 Scope: every page (12 HTML files), every JS module (`js/*.js`), page-level copy, and the
 data/CI contract. Findings below were verified against the code, not guessed. Items are
@@ -11,7 +11,7 @@ features and quick wins.
 ## 1. Trust & safety
 
 ### T1 — Demo admin credentials are printed on the login page (worst finding)
-`login.html` ships a `demo-hint` block showing `admin@maxelit.com / Admin@123`, and
+`login.html` ships a `demo-hint` block showing `admin@tilexam.com / Admin@123`, and
 `js/auth.js` seeds that exact account. Anyone can log in as "admin" from the public
 site, open `admin.html`, and use every admin capability. If a Turso **write** token is
 ever pasted into that browser's admin Database tab, it can be used against production
@@ -234,7 +234,7 @@ mention NEET. `README.md` and `docs/TELEGRAM-SERVERLESS.md` were synced (JEE-onl
 numbers stay correct where they describe `jee_questions.json` alone).
 
 ### M-3 — Admin gate printed owner credentials to visitors (fixed)
-`admin.js`'s locked gate said "Demo admin: admin@maxelit.com / Admin@123", but since
+`admin.js`'s locked gate said "Demo admin: admin@tilexam.com / Admin@123", but since
 T1 the account only exists after the hidden owner bootstrap
 (`login.html#bootstrap`) - so a visitor following the printed hint always got
 "No account found with this email." **Fix:** the gate now explains the owner-only

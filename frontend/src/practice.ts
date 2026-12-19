@@ -1,4 +1,4 @@
-/* Maxelit - practice.js
+/* Tilexam - practice.js
    Configurable practice page: filter by exam / year / subject / topic / difficulty,
    or practice a whole paper (?paper=), or practice bookmarks (?mode=bookmarks).
    Large per-year banks are lazy-loaded when the corresponding year is selected. */

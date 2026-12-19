@@ -1,4 +1,4 @@
-/* Maxelit - bookmarks.js
+/* Tilexam - bookmarks.js
    Personal revision list: view, remove and practice bookmarked questions. */
 'use strict';
 

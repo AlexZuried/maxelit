@@ -1,4 +1,4 @@
-/* Maxelit - browse.js
+/* Tilexam - browse.js
    Home page (hero stats, featured exams), exams listing and exam detail page.
    The exam detail page renders from the bank manifest (subjects, chapters
    grouped by unit, papers per year) without downloading any question chunks;

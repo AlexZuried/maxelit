@@ -1,4 +1,4 @@
-/* Maxelit - math.js
+/* Tilexam - math.js
    Math rendering for the question bank. The bank stores math as plain text
    with un-delimited LaTeX fragments (`\frac{}{}`, `^{}`, `_{}`) mixed with
    unicode operators and greek letters (survey of all 21,906 questions found

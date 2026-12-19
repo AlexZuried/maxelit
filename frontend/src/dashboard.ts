@@ -1,4 +1,4 @@
-/* Maxelit - dashboard.js
+/* Tilexam - dashboard.js
    Student dashboard: overall stats, accuracy donut, 14-day activity trend,
    subject-wise accuracy, weak chapters, mock results and recent activity. */
 'use strict';
@@ -176,7 +176,7 @@
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'maxelit-progress-' + todayStr() + '.json';
+      a.download = 'tilexam-progress-' + todayStr() + '.json';
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -197,7 +197,7 @@
           toast('Imported ' + n + ' entr' + (n === 1 ? 'y' : 'ies') + '. Your dashboard is up to date.', 'success');
           render();
         } catch (err) {
-          toast(err && err.message ? err.message : 'Import failed - is this a Maxelit export file?', 'error');
+          toast(err && err.message ? err.message : 'Import failed - is this a Tilexam export file?', 'error');
         }
       });
       input.click();

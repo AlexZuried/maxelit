@@ -1,4 +1,4 @@
-/* Maxelit - turso.js
+/* Tilexam - turso.js
    Turso (libSQL) data source for the question bank, speaking the SQL-over-HTTP
    v2 protocol directly (POST {url}/v2/pipeline) - no SDK, no build step.
 

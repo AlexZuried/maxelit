@@ -1,4 +1,4 @@
-/* Maxelit - pyq.js
+/* Tilexam - pyq.js
    Previous-year papers browser + full question bank search.
    Papers for large banks come from the manifest (no download needed);
    the year's questions are fetched only when a paper is opened or searched. */

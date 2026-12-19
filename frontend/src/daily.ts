@@ -1,4 +1,4 @@
-/* Maxelit - daily.js
+/* Tilexam - daily.js
    Daily practice set: 5 deterministic questions per calendar day,
    streak tracking and a last-7-days strip. Draws from the general banks
    plus the latest JEE Main year (one lazy chunk fetch, cached in memory). */

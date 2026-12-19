@@ -1,4 +1,4 @@
-/* Maxelit - auth.js
+/* Tilexam - auth.js
    Demo authentication (localStorage) + per-user data (bookmarks, attempts, results).
    NOTE: This is a front-end demo store. For production, back it with a real
    authentication service and database - the interfaces below map 1:1. */
@@ -8,7 +8,7 @@
   const USERS_KEY = 'mx_users';
   const SESSION_KEY = 'mx_session';
   const SESSION_TTL = 7 * 24 * 3600 * 1000; // 7 days
-  const ADMIN_EMAIL = 'admin@maxelit.com';
+  const ADMIN_EMAIL = 'admin@tilexam.com';
   const ADMIN_PASSWORD = 'Admin@123';
 
   let users = store.get(USERS_KEY, []);
@@ -42,7 +42,7 @@
     return hash(ADMIN_PASSWORD).then(pwd => {
       if (!users.some(u => u.role === 'admin')) {
         users.push({
-          id: 'u_admin', name: 'Maxelit Admin', email: ADMIN_EMAIL,
+          id: 'u_admin', name: 'Tilexam Admin', email: ADMIN_EMAIL,
           passwordHash: pwd, role: 'admin', createdAt: Date.now()
         });
         saveUsers();
@@ -188,7 +188,7 @@
     exportAll() {
       const u = validSession();
       return {
-        app: 'maxelit-progress', v: 1, exportedAt: new Date().toISOString(),
+        app: 'tilexam-progress', v: 1, exportedAt: new Date().toISOString(),
         user: u ? { name: u.name, email: u.email, createdAt: u.createdAt } : null,
         attempts: this.getAttempts(),
         results: this.getResults(),
@@ -197,8 +197,8 @@
     },
 
     importAll(data) {
-      if (!data || data.app !== 'maxelit-progress' || data.v !== 1) {
-        throw new Error('This is not a Maxelit progress file.');
+      if (!data || data.app !== 'tilexam-progress' || data.v !== 1) {
+        throw new Error('This is not a Tilexam progress file.');
       }
       const kA = userKey('attempts'), kR = userKey('results'), kB = userKey('bookmarks');
       if (!kA) throw new Error('Log in first, then import your progress file.');
