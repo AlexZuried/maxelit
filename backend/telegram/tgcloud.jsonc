@@ -5,7 +5,8 @@
 // Deploy:   npx tgcloud push      (code only - never touches the database)
 // Migrate:  npx tgcloud migrate   (apply tgcloud/schema.js to the built-in SQLite)
 // Secrets:  fill tgcloud/lib/turso-config.js locally (Turso credentials +
-//           ADMIN_ID), never commit real values.
+//           ADMIN_ID + ACCOUNT_ID_SECRET), never commit real values.
+// Profiles/attempts/XP/levels use schema.js SQLite; Turso is questions only.
 // Auth:     BotFather -> your bot -> Serverless -> CLI Access -> access token
 //           (token form: app<id>:<secret>; one `npx tgcloud login` per machine).
 {

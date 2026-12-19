@@ -182,11 +182,10 @@ const SCHEMA = [
   'CREATE INDEX IF NOT EXISTS idx_questions_exam_year ON questions (exam, year)',
   'CREATE INDEX IF NOT EXISTS idx_questions_exam_subject ON questions (exam, subject)',
   'CREATE INDEX IF NOT EXISTS idx_questions_exam_chapter ON questions (exam, chapter)',
-  /* ... and the user tables (docs/turso.md section 3) that the Telegram
-     serverless backend writes on every Mini App fetch (tgcloud/lib/users.js)
-     and that the future web backend will write too. The browser never
-     touches these. Without them every getMeta/getQuestions call would fail
-     with "no such table: users" - so they are part of the base schema. */
+  /* Legacy optional web-user tables are retained for backward compatibility
+     with older installations.  The Telegram Mini App no longer writes these:
+     its profiles, attempts, XP and levels live in Serverless SQLite.
+     Do not drop existing tables as part of a corpus upload. */
   `CREATE TABLE IF NOT EXISTS users (
     id         TEXT PRIMARY KEY,
     tg_id      INTEGER UNIQUE,
@@ -320,7 +319,7 @@ async function main() {
   console.log('  creating schema (if missing)...');
   await execBatch(SCHEMA.map(sql => ({ sql, args: [] })), 'schema');
   if (opts.schemaOnly) {
-    console.log('Schema created (bank + user tables). Done in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's.');
+    console.log('Schema created (bank + retained legacy web tables). Done in ' + ((Date.now() - t0) / 1000).toFixed(1) + 's.');
     return;
   }
 
@@ -346,7 +345,7 @@ async function main() {
   console.log('');
   console.log('Next steps:');
   console.log('  1. Telegram Mini App: fill backend/telegram/tgcloud/lib/turso-config.js locally');
-  console.log('     (TURSO_DATABASE_URL + WRITE token + ADMIN_ID), then: npx tgcloud push');
+  console.log('     (Turso URL + WRITE token + ADMIN_ID + ACCOUNT_ID_SECRET), then: npx tgcloud push');
   console.log('  2. The web frontend needs nothing - it serves the static shards and no');
   console.log('     token ever ships to the browser.');
 }
